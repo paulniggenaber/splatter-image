@@ -38,7 +38,6 @@ src/evaluation/    EVAL     official protocol, 250 views, with hidden-side score
                             dump_views.py)
 tests/                      unit tests of the symmetry code
 results/                    raw scores, tables, figures, qualitative examples (see results/README.md)
-docs/                       detailed symmetry results (official protocol, chairs)
 ```
 
 Code added by us is marked: new files start with `# entirely new code file`; additions to the original
@@ -150,7 +149,7 @@ python -m src.evaluation.make_final_figures   # -> results/final_figures/ (Fig. 
 | Tab. B1–B4, Fig. B1 | `importance.py`, `eval_budget.py`, `analyze_level1.py` | `03_level1.md` |
 | Tab. C1 | `train_head.py` | `04_level2.md` |
 | Tab. D1 | `finetune_budget.py` | `05_level3.md` |
-| Tab. E1, E2, E3 | `train_network.py`, `eval.py`, `train_plane.py` | `docs/symmetry-results.md` |
+| Tab. E1, E2, E3 | `train_network.py`, `eval.py`, `train_plane.py` | `07_symmetry.md` (written by hand, raw scores not included) |
 | Tab. E4 | `sym_usage.py` | `10_ablations.md` |
 | Tab. G1 | `benchmark_cost.py` | `06_cost.md` |
 | Fig. 4, F2, H1, A1 | `src/evaluation/` | `results/examples/` |
