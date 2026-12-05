@@ -1,175 +1,167 @@
-# splatter-image
-Official implementation of **"Splatter Image: Ultra-Fast Single-View 3D Reconstruction" (CVPR 2024)**
+# 3D Reconstruction From One Input Picture: 10× Less Storage, Almost the Same Quality
 
-[16 Apr 2024] Several big updates to the project since the first release:
-- We can now reconstruct **any object**: we trained open-category model trained on Objaverse in just 7 GPU days
-- We now have a [demo](https://huggingface.co/spaces/szymanowiczs/splatter_image) where you can upload your own pictures of **any** object and have our model reconstruct it
-- Models for all 6 datasets are now !released!. We trained 6 models: on Objaverse, multi-category ShapeNet, CO3D hydrants, CO3D teddybears, ShapeNet cars and ShapeNet chairs.
-- SOTA on multi-category ShapeNet
-- Support for multi-GPU training
-- No camera pose pre-processing in CO3D
+Taisia Kameneva, Paul Niggenaber — DL4CV project (Bocconi, 20600), built on
+[Splatter Image](https://github.com/szymanowiczs/splatter-image) (Szymanowicz et al., CVPR 2024).
 
-<img src="./demo_examples/demo_screenshot.png"
-            alt="Demo screenshot."/>
-# Demo
+Splatter Image turns one 128×128 photo into 16,384 3D Gaussians (1.51 MB per object) in a single
+U-Net pass. We add two levers to its quality-vs-storage trade-off:
 
-Check out the online [demo](https://huggingface.co/spaces/szymanowiczs/splatter_image). Running the demo locally will often be even faster and you will be able to see the loops rendered with Gaussian Splatting (as opposed to the extracted .ply object which can show artefacts). To run the demo locally, simply follow the installation instructions below, and afterwards call:
+1. **Budget mask** — keep only the top-k % Gaussians by a training-free *hybrid* rank (opacity + opacity × area)
+   and fine-tune the network with this hard mask in the loop (FT-10: k = 10 %, AnyBudget: random k per step).
+2. **Mirror-symmetry twins** — a frozen ResNet-18 predicts the object's mirror plane; every kept Gaussian on the
+   camera's side gets a mirrored twin, whose visibility (switch) and colour shift come from a 1×1-conv head.
+   Twins are rebuilt from the stored Gaussians (+4 numbers each, +17 % disk).
+
+Main result (703 ShapeNet-SRN test cars, report Tab. 2):
+
+| Model | Kept | MB / object | PSNR ↑ | SSIM ↑ | LPIPS ↓ |
+|---|---|---|---|---|---|
+| Splatter Image (released) | 100 % | 1.51 | 23.90 | 0.924 | 0.076 |
+| Pruned, no training | 10 % | 0.15 | 21.25 | 0.896 | 0.106 |
+| FT-10 | 10 % | 0.15 | 23.16 | 0.914 | 0.099 |
+| **Sym+FT10** | 10 % | 0.18 | **23.43** | **0.918** | **0.090** |
+| **Sym+AnyBudget** | 20 % | 0.35 | **23.79** | **0.923** | **0.078** |
+
+## Repository structure
+
 ```
-python gradio_app.py
+scene/                 model: gaussian_predictor.py (U-Net + twin head), symmetry.py (twins), plane_predictor.py (plane CNN)
+datasets/              data loading (srn.py), SRN disk cache (cache_srn.py), zip extraction (extract_srn_zip.py)
+train_network.py       training of Splatter Image and of the symmetric model (Hydra configs in configs/)
+eval.py                official evaluation protocol (250 views), with hidden-side scores for the symmetric model
+src/reduction/         budget part: ranking rules + importance head (importance.py), evaluation of rules x budgets
+                       (eval_budget.py), importance-head training (train_head.py), budget fine-tuning
+                       (finetune_budget.py), render-time / memory benchmark (benchmark_cost.py)
+src/symmetry/          plane-CNN training (train_plane.py)
+src/analysis/          tables and figures of the report from results/raw (make_all_tables.py, make_final_figures.py,
+                       analyze_level1.py, sym_usage.py)
+src/visualization/     qualitative figures and videos (vis_splatter.py, wild_splatter.py, dump_views.py, wild_objaverse.py)
+tests/                 unit tests of the symmetry code (pytest)
+results/               raw per-view scores, all tables, figures and qualitative examples (see results/README.md)
+docs/                  detailed symmetry results (official protocol, chairs)
 ```
 
-# Installation
+Code added by us is marked: new files start with `# entirely new code file from …`; additions to the original
+files (`eval.py`, `train_network.py`, `scene/gaussian_predictor.py`, `datasets/`, `gaussian_renderer/`) are commented
+or wrapped in `# ====` blocks.
 
-1. Create a conda environment: 
-```
-conda create --name splatter-image
-conda activate splatter-image
-```
+## Setup
 
-Install Pytorch following [official instructions](https://pytorch.org). Pytorch / Python / Pytorch3D combination that was verified to work is:
-- Python 3.8, Pytorch 1.13.0, CUDA 11.6, Pytorch3D 0.7.2
-Alternatively, you can create a separate environment with Pytorch3D 0.7.2, which you use just for CO3D data preprocessing. Then, once CO3D had been preprocessed, you can use these combinations of Python / Pytorch too. 
-- Python 3.7, Pytorch 1.12.1, CUDA 11.6
-- Python 3.8, Pytorch 2.1.1, CUDA 12.1
+Python 3.10, CUDA 12.1 (see the header of `requirements.txt` for the exact rasterizer commit):
 
-Install other requirements:
-```
+```bash
+pip install torch==2.1.1 torchvision==0.16.1 --index-url https://download.pytorch.org/whl/cu121
+git clone --recursive https://github.com/graphdeco-inria/gaussian-splatting.git
+(cd gaussian-splatting && git checkout 54c035f7834b564019656c3e3fcc3646292f727d \
+   && git submodule update --init --recursive && pip install submodules/diff-gaussian-rasterization)
 pip install -r requirements.txt
 ```
 
-2. Install Gaussian Splatting renderer, i.e. the library for rendering a Gaussian Point cloud to an image. To do so, pull the [Gaussian Splatting repository](https://github.com/graphdeco-inria/gaussian-splatting/tree/main) and, with your conda environment activated, run `pip install submodules/diff-gaussian-rasterization`. You will need to meet the [hardware and software requirements](https://github.com/graphdeco-inria/gaussian-splatting/blob/main/README.md#hardware-requirements). We did all our experimentation on an NVIDIA A6000 GPU and speed measurements on an NVIDIA V100 GPU. 
+**Data.** Download `srn_cars.zip` (and `srn_chairs.zip`) from the
+[pixelNeRF data folder](https://drive.google.com/drive/folders/1PsT3uKwqHHD2bEEHkIXB99AlIjtmrEiR), unzip, and
+`export SHAPENET_DATASET_ROOT=/path/to/SRN` (the folder that contains `srn_cars/`). Optionally
+`export SRN_CACHE_DIR=/path/to/cache` (one file per object, needed by `train_plane.py`; filled by
+`python -m datasets.cache_srn`). The released Splatter Image checkpoints are downloaded automatically from Hugging Face.
 
-3. If you want to train on CO3D data you will need to install Pytorch3D 0.7.2. See instructions [here](https://github.com/facebookresearch/pytorch3d/blob/main/INSTALL.md). It is recommended to install with pip from a pre-built binary. Find a compatible binary [here](https://anaconda.org/pytorch3d/pytorch3d/files?page=5) and install it with `pip`. For example, with Python 3.8, Pytorch 1.13.0, CUDA 11.6 run
-`pip install --no-index --no-cache-dir pytorch3d -f https://anaconda.org/pytorch3d/pytorch3d/0.7.2/download/linux-64/pytorch3d-0.7.2-py38_cu116_pyt1130.tar.bz2`.
+## Reproducing the report
 
-# Data
+All commands run from the repository root on one GPU; run directories go to `runs/` / `experiments_out/`
+(not tracked). Every evaluation writes `results/<out>_objects.csv` and `results/<out>_views.csv`; the `--out` names
+below are the file names in `results/raw/`.
 
-## ShapeNet cars and chairs
-For training / evaluating on ShapeNet-SRN classes (cars, chairs) please download the srn_\*.zip (\* = cars or chairs) from [PixelNeRF data folder](https://drive.google.com/drive/folders/1PsT3uKwqHHD2bEEHkIXB99AlIjtmrEiR?usp=sharing). Unzip the data file and change `SHAPENET_DATASET_ROOT` in `datasets/srn.py` to the parent folder of the unzipped folder. For example, if your folder structure is: `/home/user/SRN/srn_cars/cars_train`, in `datasets/srn.py` set  `SHAPENET_DATASET_ROOT="/home/user/SRN"`. No additional preprocessing is needed.
-
-## CO3D hydrants and teddybears
-For training / evaluating on CO3D download the hydrant and teddybear classes from the [CO3D release](https://github.com/facebookresearch/co3d/tree/main). To do so, run the following commands:
-```
-git clone https://github.com/facebookresearch/co3d.git
-cd co3d
-mkdir DOWNLOAD_FOLDER
-python ./co3d/download_dataset.py --download_folder DOWNLOAD_FOLDER --download_categories hydrant,teddybear
-```
-Next, set `CO3D_RAW_ROOT` to your `DOWNLOAD_FOLDER` in `data_preprocessing/preoprocess_co3d.py`. Set `CO3D_OUT_ROOT` to where you want to store preprocessed data. Run 
-```
-python -m data_preprocessing.preprocess_co3d
-``` 
-and set `CO3D_DATASET_ROOT:=CO3D_OUT_ROOT`.
-
-## Multi-category ShapeNet
-For multi-category ShapeNet we use the ShapeNet 64x64 dataset by NMR hosted by DVR authors which can be downloaded [here](https://s3.eu-central-1.amazonaws.com/avg-projects/differentiable_volumetric_rendering/data/NMR_Dataset.zip).
-Unzip the folder and set `NMR_DATASET_ROOT` to the directory that holds sub-category folders after unzipping. In other words, `NMR_DATASET_ROOT` directory should contain folders `02691156`, `02828884`, `02933112` etc.
-
-## Objaverse
-
-For training on Objaverse we used renderings from Zero-1-to-3 which can be downloaded with the follownig command:
-```
-wget https://tri-ml-public.s3.amazonaws.com/datasets/views_release.tar.gz
-```
-Disclaimer: note that the renderings are generated with Objaverse. The renderings as a whole are released under the ODC-By 1.0 license. The licenses for the renderings of individual objects are released under the same license creative commons that they are in Objaverse.
-
-Additionally, please download `lvis-annotations-filtered.json` from the [model repository](https://huggingface.co/szymanowiczs/splatter-image-v1/blob/main/lvis-annotations-filtered.json). 
-This json which holds the list of IDs of objects from the LVIS subset. These assets are of higher quality.
-
-Set `OBJAVERSE_ROOT` in `datasets/objaverse.py` to the directory of the unzipped folder with renderings, and set `OBJAVERSE_LVIS_ANNOTATION_PATH` in the same file to the directory of the downloaded `.json` file.
-
-Note that Objaverse dataset is meant for training and validation only. It does not have a test subset.
-
-## Google Scanned Objects
-
-For evaluating the model trained on Objaverse we use Google Scanned Objects dataset to ensure no overlap with the training set. Download [renderings provided by Free3D](https://drive.google.com/file/d/1tV-qpiD5e-GzrjW5dQpTRviZa4YV326b/view). Unzip the downloaded folder and set `GSO_ROOT` in `datasets/gso.py` to the directory of the unzipped folder.
-
-Note that Google Scanned Objects dataset is not meant for training. It is used to test the model trained on Objaverse.
-
-# Using this repository
-
-## Pretrained models
-
-Pretrained models for all datasets are now available via [Huggingface Models](https://huggingface.co/szymanowiczs/splatter-image-v1). If you just want to run qualitative / quantitative evaluation, do don't need to dowload them manually, they will be used automatically if you run the evaluation script (see below).
-
-You can also download them manually if you wish to do so, by manually clicking the download button on the [Huggingface model files page](https://huggingface.co/szymanowiczs/splatter-image-v1). Download the config file with it and see `eval.py` for how the model is loaded.
-
-
-## Evaluation
-
-Once you downloaded the relevant dataset, evaluation can be run with 
-```
-python eval.py $dataset_name
-```
-`$dataset_name` is the name of the dataset. We support:
-- `gso` (Google Scanned Objects), 
-- `objaverse` (Objaverse-LVIS), 
-- `nmr` (multi-category ShapeNet), 
-- `hydrants` (CO3D hydrants), 
-- `teddybears` (CO3D teddybears), 
-- `cars` (ShapeNet cars), 
-- `chairs` (ShapeNet chairs).
-The code will automatically download the relevant model for the requested dataset.
-
-You can also train your own models and evaluate it with 
-```
-python eval.py $dataset_name --experiment_path $experiment_path
-```
-`$experiment_path` should hold a `model_latest.pth` file and a `.hydra` folder with `config.yaml` inside it.
-
-To evaluate on the validation split, call with option `--split val`.
-
-To save renders of the objects with the camera moving in a loop, call with option `--split vis`. With this option the quantitative scores are not returned since ground truth images are not available in all datasets.
-
-You can set for how many objects to save renders with option `--save_vis`.
-You can set where to save the renders with option `--out_folder`.
-
-## Training
-
-Single-view models are trained in two stages, first without LPIPS (most of the training), followed by fine-tuning with LPIPS.
-1. The first stage is ran with:
-      ```
-      python train_network.py +dataset=$dataset_name
-      ```
-      where $dataset_name is one of [cars,chairs,hydrants,teddybears,nmr,objaverse].
-      Once it is completed, place the output directory path in configs/experiment/lpips_$experiment_name.yaml in the option `opt.pretrained_ckpt` (by default set to null).
-2. Run second stage with:
-      ```
-      python train_network.py +dataset=$dataset_name +experiment=$lpips_experiment_name
-      ```
-      Which `$lpips_experiment_name` to use depends on the dataset.
-      If $dataset_name is in [cars,hydrants,teddybears], use lpips_100k.yaml.
-      If $dataset_name is chairs, use lpips_200k.yaml.
-      If $dataset_name is nmr, use lpips_nmr.yaml.
-      If $dataset_name is objaverse, use lpips_objaverse.yaml.
-      Remember to place the directory of the model from the first stage in the appropriate .yaml file before launching the second stage.
-
-To train a 2-view model run:
-```
-python train_network.py +dataset=cars cam_embd=pose_pos data.input_images=2 opt.imgs_per_obj=5
+**1. Reproduction of Splatter Image (Tab. A2, A3)** — official protocol, released model:
+```bash
+python eval.py cars            # 24.00 dB on 704 cars;  add --exclude_ids <car 375> for 703 cars
+python eval.py chairs
 ```
 
-## Code structure
+**2. Training-free ranking rules (Tab. B1–B4, Fig. B1)** — released model, our 25-view protocol:
+```bash
+python -m src.reduction.eval_budget cars --criteria random opacity scale opacity_area hybrid edge_opacity \
+    contribution contribution_bal contribution_iter contribution_iter_bal error_sens error_sens_signed merge \
+    --out results/budget_full_part0          # use --start_idx / --max_objects to split over several GPUs
+```
 
-Training loop is implemented in `train_network.py` and evaluation code is in `eval.py`. Datasets are implemented in `datasets/srn.py` and `datasets/co3d.py`. Model is implemented in `scene/gaussian_predictor.py`. The call to renderer can be found in `gaussian_renderer/__init__.py`.
+**3. Learned importance head (Tab. C1)**:
+```bash
+python -m src.reduction.train_head cars --steps 20000 --out runs/head_A             # ablations: --inputs rgb|gauss,
+python -m src.reduction.eval_budget cars --criteria learned --head_ckpt runs/head_A/head.pth \
+    --budgets 0.1 0.05 0.01 --out results/test_head_A                               # --loss mse, --target error_sens
+```
 
-## Camera conventions
+**4. Budget fine-tuning (Tab. D1, D2, F1)** — from the released model:
+```bash
+python -m src.reduction.finetune_budget --mask none                --hours 10 --out runs/ft_ctrl       # control
+python -m src.reduction.finetune_budget --mask hybrid --keep 0.10  --hours 10 --out runs/ft10_hybrid   # FT-10
+python -m src.reduction.finetune_budget --mask hybrid --keep 0.05  --max_iters 6000  --out runs/ft5_hybrid
+python -m src.reduction.finetune_budget --mask hybrid --keep_choices 0.05 0.1 0.2 1.0 --max_iters 12000 \
+    --out runs/ft_anybudget                                                                           # AnyBudget
+python -m src.reduction.finetune_budget --mask random --keep 0.10  --hours 10 --out runs/ft10_random   # Tab. D2
+python -m src.reduction.finetune_budget --mask learned --keep 0.10 --head_ckpt runs/abl_reference/head.pth \
+    --hours 10 --out runs/ft10_learned
+# evaluation, e.g.
+python -m src.reduction.eval_budget cars --experiment_path runs/ft10_hybrid --ckpt model_best.pth \
+    --criteria hybrid --budgets 1.0 0.2 0.1 0.05 --out results/test_ft10_hybrid
+```
 
-Gaussian rasterizer assumes row-major order of rigid body transform matrices, i.e. that position vectors are row vectors. It also requires cameras in the COLMAP / OpenCV convention, i.e., that x points right, y down, and z away from the camera (forward).
+**5. Symmetry (Tab. E1–E4)** — plane CNN, then Sym and its control (40,000 steps from the released model):
+```bash
+python -m src.symmetry.train_plane --out experiments_out/plane2 --steps 4000                 # cars
+python -m src.symmetry.train_plane --out experiments_out/plane_cc --categories cars chairs  # chairs
+python train_network.py +dataset=cars +experiment=lpips_100k opt.pretrained_ckpt=<released cars model dir> \
+    opt.base_lr=2e-5 opt.iterations=40001 model.symmetry.enabled=true model.symmetry.near_side_only=true \
+    model.symmetry.plane_predictor=experiments_out/plane2/plane_predictor.pth hydra.run.dir=runs/sym_long
+#   control: the same command with model.symmetry.enabled=false
+python eval.py cars --experiment_path runs/sym_long --sym_mode model    # also: oracle (true plane), twins_off, colour_off
+python -m src.analysis.sym_usage --model "Sym|runs/sym_long|model_latest.pth" --out results/sym_usage   # Tab. E4
+```
 
-# BibTeX
+**6. Symmetry + budget (Tab. 2, 3, F1–F4, Fig. 3, F1)** — budget fine-tuning that starts from Sym:
+```bash
+python -m src.reduction.finetune_budget --init_path runs/sym_long --mask hybrid --keep 0.10 --hours 10 --out runs/sym_ft10
+python -m src.reduction.finetune_budget --init_path runs/sym_long --mask hybrid --keep_choices 0.05 0.1 0.2 1.0 \
+    --max_iters 12000 --out runs/sym_anybudget
+python -m src.reduction.eval_budget cars --experiment_path runs/sym_anybudget --ckpt model_best.pth \
+    --criteria hybrid --budgets 1.0 0.25 0.2 0.1 0.05 0.02 --out results/test_sym_anybudget
+#   Tab. 3 / F3 test-time ablations of the same model: --sym_mode twins_off | oracle, --fp16,
+#   --criteria opacity opacity_area random hybrid --budgets ... 0.5
+```
+
+**7. Cost (Tab. G1)** — on a full A100: `python -m src.reduction.benchmark_cost --ft_path runs/ft10_hybrid --ft_ckpt model_best.pth --out results/cost`
+
+**8. Tables and figures (laptop, ~2 min, from `results/raw/`)**:
+```bash
+python -m src.analysis.make_all_tables      # -> results/final_numbers/*.md, *.csv
+python -m src.analysis.make_final_figures   # -> results/final_figures/ (Fig. 3, B1, F1)
+```
+
+**9. Qualitative figures** (Fig. 4, F2, H1, A1, videos): `src/visualization/vis_splatter.py`,
+`wild_splatter.py` (internet photos) and `dump_views.py`; usage at the top of each file.
+
+### Where each result of the report comes from
+
+| Report | Code | Numbers |
+|---|---|---|
+| Tab. 1 | values from the Splatter Image paper | – |
+| Tab. 2, F1, F2, F4, Fig. 3, F1 | `eval_budget.py`, `make_all_tables.py`, `make_final_figures.py` | `results/final_numbers/08_symmetry_x_budget.md`, `05_level3.md` |
+| Tab. 3, D2, F3 | `eval_budget.py` (`--sym_mode`, `--fp16`, `--criteria`) | `10_ablations.md` |
+| Tab. A1, A2, A3 | `eval.py`, `eval_budget.py` | `00_protocol.md`, `01_reproduction.md`, `02_viewpoint_full_model.md` |
+| Tab. B1–B4, Fig. B1 | `importance.py`, `eval_budget.py`, `analyze_level1.py` | `03_level1.md` |
+| Tab. C1 | `train_head.py` | `04_level2.md` |
+| Tab. D1 | `finetune_budget.py` | `05_level3.md` |
+| Tab. E1, E2, E3 | `train_network.py`, `eval.py`, `train_plane.py` | `docs/symmetry-results.md` |
+| Tab. E4 | `sym_usage.py` | `10_ablations.md` |
+| Tab. G1 | `benchmark_cost.py` | `06_cost.md` |
+| Fig. 4, F2, H1, A1 | `src/visualization/` | `results/examples/` |
+
+## Credits
+
+Based on the official implementation of *Splatter Image: Ultra-Fast Single-View 3D Reconstruction*
+(Szymanowicz, Rupprecht, Vedaldi, CVPR 2024), BSD-3 licence (see `LICENSE`). Datasets: ShapeNet-SRN (pixelNeRF release).
 
 ```
 @inproceedings{szymanowicz24splatter,
-      title={Splatter Image: Ultra-Fast Single-View 3D Reconstruction},
-      author={Stanislaw Szymanowicz and Christian Rupprecht and Andrea Vedaldi},
-      year={2024},
-      booktitle={The IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)},
-}
+  title={Splatter Image: Ultra-Fast Single-View 3D Reconstruction},
+  author={Stanislaw Szymanowicz and Christian Rupprecht and Andrea Vedaldi},
+  booktitle={CVPR}, year={2024}}
 ```
-
-# Acknowledgements
-
-S. Szymanowicz is supported by an EPSRC Doctoral Training Partnerships Scholarship (DTP) EP/R513295/1 and the Oxford-Ashton Scholarship.
-A. Vedaldi is supported by ERC-CoG UNION 101001212.
-We thank Eldar Insafutdinov for his help with installation requirements.

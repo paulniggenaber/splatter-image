@@ -1,6 +1,6 @@
-# Symmetry extension: results (Paul), as of 20 Nov 2026
+# Symmetry extension: detailed results (official protocol)
 
-All symmetry code is on this branch (`paul/dev`). All runs on the Bocconi cluster. One seed per run. "Hidden side" = the views the input photo cannot see.
+Numbers behind report Tab. E1–E3. All runs on the Bocconi cluster. One seed per run. "Hidden side" = the views the input photo cannot see.
 
 **Footnote for all cars tables:** SRN test car 375 (`876d92ce6a0e4bf399588eee976baae`) contains no car. All 251 of its images are blank white (at most 2 non-white pixels of 16,384). Every model renders a white image too and scores 60 to 78 dB on it (pure mirroring even an infinite PSNR). That is a data error, not a result, so this car is left out of all cars tables: they use the **703** other test cars. Leaving it in would raise every model's mean by about 0.06 dB. The differences between models barely change. How: each model was also run on car 375 alone, and that score was subtracted from its 704-car mean, i.e. mean_703 = (704 × mean_704 − car_375) / 703. Pure mirroring with the predicted plane (infinite PSNR on car 375) was re-run directly on the 703 cars (job `car375`, results in `results/car375/` and `results/sym_purem_40k_n703/`). The first-100-car tables do not contain car 375 and are unchanged.
 
@@ -10,12 +10,12 @@ Both models start from the released cars model and get the same fine-tuning: 40,
 
 | | PSNR | SSIM | LPIPS | Hidden-side PSNR | Hidden-side LPIPS |
 |---|---|---|---|---|---|
-| Released model (Taya's 704-car score, car 375 subtracted*) | 23.93 | 0.923 | 0.077 | n/a | n/a |
+| Released model (704-car reproduction, car 375 subtracted*) | 23.93 | 0.923 | 0.077 | n/a | n/a |
 | **Control**: fine-tuned, no symmetry | 23.93 | 0.9230 | 0.0758 | 23.19 | 0.0858 |
 | **Symmetry**, plane predicted from the photo | **24.21** | **0.9263** | **0.0711** | **23.64** | **0.0770** |
 | Symmetry with the true plane (upper bound) | 24.35 | 0.9282 | 0.0703 | 23.86 | 0.0758 |
 
-\* Taya's 704-car numbers are rounded and her per-car scores are not available. Car 375 was subtracted from them using our own run of the released model on that car (70.7 dB), so this row is accurate to about ±0.01.
+\* The 704-car reproduction numbers are rounded and their per-car scores are not available. Car 375 was subtracted from them using our own run of the released model on that car (70.7 dB), so this row is accurate to about ±0.01.
 
 - Gain over the fair control: **+0.28 dB PSNR, +0.0033 SSIM, -0.0047 LPIPS** overall; on the hidden side **+0.45 dB and -0.0088 LPIPS**.
 - The plane being predicted instead of known costs about 0.14 dB.
@@ -24,7 +24,7 @@ Both models start from the released cars model and get the same fine-tuning: 40,
 
 ## 2. What was built (short)
 
-1. **Plane predictor** (`scene/plane_predictor.py`, `train_plane.py`): ResNet-18 on the photo, outputs the mirror plane. Trained alone (so it cannot disturb the reconstruction). Test error: 1.5 to 1.7 degrees on cars (mean), median about 1 degree.
+1. **Plane predictor** (`scene/plane_predictor.py`, `src/symmetry/train_plane.py`): ResNet-18 on the photo, outputs the mirror plane. Trained alone (so it cannot disturb the reconstruction). Test error: 1.5 to 1.7 degrees on cars (mean), median about 1 degree.
 2. **Twins**: every Gaussian on the camera's side gets a mirrored copy across the plane, with a per-Gaussian on/off switch and a small colour correction (`scene/symmetry.py`, `sym_head` in `scene/gaussian_predictor.py`).
 3. **Training**: the released model is fine-tuned with the frozen plane predictor in the loop, so the network learns to live with its small plane errors.
 
@@ -103,12 +103,7 @@ Idea: remove the network's own Gaussians on the hidden side, so that side is bui
 - One seed per run. The 703-car gain (+0.28 dB) is solid for that seed; the 100-car ablations are smaller samples.
 - No speed claim: the twins double the Gaussians that are rendered, though at 128 x 128 render time barely changes.
 
-## 6. Still open
+## 6. Where things are
 
-- Done: trained pure-mirror variant (4c, worse); far-side keep gate (4b, no gain); ablations on 703 cars (3).
-- Not run: higher learning rate; training without the colour correction (the ablation already shows it is worth little).
-- Combination with Taya's fewer-Gaussians (store only the camera-side half plus the plane).
-
-## 7. Where things are
-
-- Code: this branch, `paul/dev` (plane predictor `scene/plane_predictor.py` + `train_plane.py`, mirroring `scene/symmetry.py`, model changes in `scene/gaussian_predictor.py`, evaluation `eval.py`, cluster scripts `slurm/`, tests `tests/`). A full copy of results, checkpoints and logs is on Paul's Mac. Cluster results: `~/splatter-image-night/results/` (`sym_long_40k`, `control_long_40k`, `control_long_10k`, `sym_fargate_40k`, `sym_purem_40k`, `sym_purem_40k_n703`, `sym_long_abl_n704`, `car375`, `sym_long_abl`, `sym_long_abl2`, `chairs_released_n1317`, `chairs_sym_10k_n1317`, `chairs_control_10k_n1317`), checkpoints in `experiments_out/` (`sym_long`, `control_long`, `sym_fargate`, `chairs_sym_full`, `chairs_control_full`, `plane2`, `plane_cc`).
+- Code: plane predictor `scene/plane_predictor.py` + `src/symmetry/train_plane.py`, mirroring `scene/symmetry.py`, model changes in `scene/gaussian_predictor.py`, evaluation `eval.py` (`--sym_mode`), tests `tests/`. Training commands in the main `README.md`.
+- Run names used above: `sym_long_40k` (Sym), `control_long_40k` / `control_long_10k` (control), `sym_fargate_40k` (keep gate), `sym_purem_40k` (pure mirroring), `chairs_*_10k_n1317` (chairs); plane CNNs `plane2` (cars) and `plane_cc` (cars + chairs). Raw scores and checkpoints of these runs are not in the repository.
