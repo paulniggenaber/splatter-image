@@ -4,7 +4,7 @@
 |---|---|
 | `raw/` | raw evaluation outputs (`*_objects.csv`, `*_views.csv.gz`): one row per test object or per object and view; every table and figure is computed from these |
 | `final_numbers/` | all result tables (`.md` and `.csv`, each with its sources) |
-| `final_figures/` | the plots of the report (Fig. 3, B1, F1) |
+| `final_figures/` | the plots of the report (Fig. 3, B1, F1, built by `make_final_figures`) and the model diagram (Fig. 1, `fig_overview.png`, drawn by hand) |
 | `examples/` | qualitative examples: hidden-side comparison, internet photos, 360-degree videos |
 
 Rebuild every table and figure from `raw/` (a laptop is enough, about two minutes):

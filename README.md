@@ -3,6 +3,8 @@
 Taisia Kameneva, Paul Niggenaber — DL4CV project (Bocconi, 20600), built on
 [Splatter Image](https://github.com/szymanowiczs/splatter-image) (Szymanowicz et al., CVPR 2024).
 
+<img src="results/examples/teaser.png" alt="One photo in, novel views from 10 % of the Gaussians plus symmetry (0.18 MB)."/>
+
 Splatter Image turns one 128×128 photo into 16,384 3D Gaussians (1.51 MB per object) in a single
 U-Net pass. We add two levers to its quality-vs-storage trade-off:
 
@@ -11,6 +13,10 @@ U-Net pass. We add two levers to its quality-vs-storage trade-off:
 2. **Mirror-symmetry twins** — a frozen ResNet-18 predicts the object's mirror plane; every kept Gaussian on the
    camera's side gets a mirrored twin, whose visibility (switch) and colour shift come from a 1×1-conv head.
    Twins are rebuilt from the stored Gaussians (+4 numbers each, +17 % disk).
+
+<img src="results/final_figures/fig_overview.png" alt="Model at test time: U-Net, budget mask, plane CNN, twin head, mirror step, rasterizer."/>
+
+## Results
 
 Main result (703 ShapeNet-SRN test cars, report Tab. 2):
 
@@ -21,6 +27,13 @@ Main result (703 ShapeNet-SRN test cars, report Tab. 2):
 | FT-10 | 10 % | 0.15 | 23.16 | 0.914 | 0.099 |
 | **Sym+FT10** | 10 % | 0.18 | **23.43** | **0.918** | **0.090** |
 | **Sym+AnyBudget** | 20 % | 0.35 | **23.79** | **0.923** | **0.078** |
+
+<p align="center"><img src="results/final_figures/fig_tradeoff.png" width="560" alt="PSNR against disk per object."/></p>
+
+PSNR against disk per object (report Fig. 3): budget fine-tuning lifts the curve where plain pruning collapses,
+the twins lift it at every budget. Below, the hidden side about 130° from the input (report Fig. 4):
+
+<img src="results/examples/hidden_side_comparison.png" alt="Hidden side of test cars for all models."/>
 
 ## Repository structure
 
