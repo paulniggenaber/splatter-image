@@ -20,7 +20,9 @@ from utils.general_utils import safe_state
 from utils.loss_utils import l1_loss, l2_loss
 import lpips as lpips_lib
 
-from eval import evaluate_dataset
+# project: this file and eval.py were moved from the repository root into src/ (run with
+# python -m src.training.train_network from the root); import path and config path follow.
+from src.evaluation.eval import evaluate_dataset
 from gaussian_renderer import render_predicted
 # Import symmetry on/off check, plane loss and plane errors for training.
 # ======================================================================
@@ -30,7 +32,7 @@ from scene.symmetry import plane_loss, plane_errors
 from datasets.dataset_factory import get_dataset
 
 
-@hydra.main(version_base=None, config_path='configs', config_name="default_config")
+@hydra.main(version_base=None, config_path='../../configs', config_name="default_config")   # project: was 'configs' (file moved)
 def main(cfg: DictConfig):
 
     torch.set_float32_matmul_precision('high')

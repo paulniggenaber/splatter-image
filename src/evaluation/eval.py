@@ -1,3 +1,5 @@
+# project: moved from the repository root into src/evaluation/; run from the root with
+# python -m src.evaluation.eval <dataset> (see README.md).
 import argparse
 import json
 import os

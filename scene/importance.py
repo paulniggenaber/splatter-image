@@ -2,7 +2,7 @@
 """
 Gaussian importance scores, selection criteria and budget-aware masking for Splatter Image.
 
-Put this file in the repo root (next to eval.py). Everything works on ONE object:
+Everything works on ONE object:
 `pc` is the per-object dict   {k: v[0].contiguous() for k, v in reconstruction.items()}
 with N = 128*128 = 16384 pixel-aligned Gaussians in row-major order (index = y*W + x):
     xyz (N,3)  opacity (N,1)  scaling (N,3)  rotation (N,4)  features_dc (N,1,3)  features_rest (N,3,3)

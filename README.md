@@ -28,11 +28,11 @@ Main result (703 ShapeNet-SRN test cars, report Tab. 2):
 datasets/          DATA     ShapeNet-SRN loader (srn.py), disk cache (cache_srn.py), zip extraction
 scene/             MODEL    U-Net + twin head (gaussian_predictor.py), twins (symmetry.py), plane CNN
                             (plane_predictor.py), ranking rules + importance head + budget mask (importance.py)
-train_network.py   TRAIN    Splatter Image / symmetric model (Hydra configs in configs/)
-src/training/      TRAIN    budget fine-tuning (finetune_budget.py), importance head (train_head.py),
+src/training/      TRAIN    Splatter Image / symmetric model (train_network.py, Hydra configs in configs/),
+                            budget fine-tuning (finetune_budget.py), importance head (train_head.py),
                             plane CNN (train_plane.py)
-eval.py            EVAL     official protocol (250 views), hidden-side scores for the symmetric model
-src/evaluation/    EVAL     our protocol for rules x budgets (eval_budget.py), cost benchmark (benchmark_cost.py),
+src/evaluation/    EVAL     official protocol, 250 views, with hidden-side scores (eval.py), our protocol for
+                            rules x budgets (eval_budget.py), cost benchmark (benchmark_cost.py),
                             twin usage (sym_usage.py), tables and figures (make_all_tables.py, make_final_figures.py,
                             analyze_level1.py), qualitative figures and videos (vis_splatter.py, wild_splatter.py,
                             dump_views.py)
@@ -42,7 +42,7 @@ docs/                       detailed symmetry results (official protocol, chairs
 ```
 
 Code added by us is marked: new files start with `# entirely new code file`; additions to the original
-files (`eval.py`, `train_network.py`, `scene/gaussian_predictor.py`, `datasets/`, `gaussian_renderer/`) are commented
+files (`src/evaluation/eval.py`, `src/training/train_network.py`, `scene/gaussian_predictor.py`, `datasets/`, `gaussian_renderer/`) are commented
 or wrapped in `# ====` blocks.
 
 ## Setup
@@ -71,8 +71,8 @@ below are the file names in `results/raw/`.
 
 **1. Reproduction of Splatter Image (Tab. A2, A3)** — official protocol, released model:
 ```bash
-python eval.py cars            # 24.00 dB on 704 cars;  add --exclude_ids <car 375> for 703 cars
-python eval.py chairs
+python -m src.evaluation.eval cars     # 24.00 dB on 704 cars;  add --exclude_ids <car 375> for 703 cars
+python -m src.evaluation.eval chairs
 ```
 
 **2. Training-free ranking rules (Tab. B1–B4, Fig. B1)** — released model, our 25-view protocol:
@@ -108,11 +108,11 @@ python -m src.evaluation.eval_budget cars --experiment_path runs/ft10_hybrid --c
 ```bash
 python -m src.training.train_plane --out experiments_out/plane2 --steps 4000                 # cars
 python -m src.training.train_plane --out experiments_out/plane_cc --categories cars chairs  # chairs
-python train_network.py +dataset=cars +experiment=lpips_100k opt.pretrained_ckpt=<released cars model dir> \
+python -m src.training.train_network +dataset=cars +experiment=lpips_100k opt.pretrained_ckpt=<released cars model dir> \
     opt.base_lr=2e-5 opt.iterations=40001 model.symmetry.enabled=true model.symmetry.near_side_only=true \
     model.symmetry.plane_predictor=experiments_out/plane2/plane_predictor.pth hydra.run.dir=runs/sym_long
 #   control: the same command with model.symmetry.enabled=false
-python eval.py cars --experiment_path runs/sym_long --sym_mode model    # also: oracle (true plane), twins_off, colour_off
+python -m src.evaluation.eval cars --experiment_path runs/sym_long --sym_mode model    # also: oracle (true plane), twins_off, colour_off
 python -m src.evaluation.sym_usage --model "Sym|runs/sym_long|model_latest.pth" --out results/sym_usage   # Tab. E4
 ```
 
