@@ -96,7 +96,8 @@ Folders: `sym_ft10/`, `sym_anybudget/`, `ft10/`, `anybudget/` (`model_best.pth`)
 
 ## Reproducing the report
 
-All commands run from the repository root on one GPU; run directories go to `runs/` / `experiments_out/`
+**Without a GPU, run only step 8.** It rebuilds the report's tables and figures from the stored scores in
+`results/raw/` (except Tabs. E1–E3 and the chairs row of A2, see the table at the end). All other commands run from the repository root on one GPU; run directories go to `runs/` / `experiments_out/`
 (not tracked). Every evaluation writes `results/<out>_objects.csv` and `results/<out>_views.csv`; the `--out` names
 below are the file names in `results/raw/`.
 
@@ -157,16 +158,19 @@ python -m src.training.finetune_budget --init_path runs/sym_long --mask hybrid -
     --max_iters 12000 --out runs/sym_anybudget
 python -m src.evaluation.eval_budget cars --experiment_path runs/sym_anybudget --ckpt model_best.pth \
     --criteria hybrid --budgets 1.0 0.25 0.2 0.1 0.05 0.02 --out results/test_sym_anybudget
-#   Tab. 3 / F3 test-time ablations of the same model: --sym_mode twins_off | oracle, --fp16,
+#   Tab. 3 / F2 test-time ablations of the same model: --sym_mode twins_off | oracle, --fp16,
 #   --criteria opacity opacity_area random hybrid --budgets ... 0.5
 ```
 
 **7. Cost (Tab. G1)** — on a full A100: `python -m src.evaluation.benchmark_cost --ft_path runs/ft10_hybrid --ft_ckpt model_best.pth --out results/cost`
 
-**8. Tables and figures (laptop, ~2 min, from `results/raw/`)**, in a Python 3.10 environment with
-`pip install -r requirements-analysis.txt`. To use your own runs, first copy
-`results/<out>_*.csv` into `results/raw/` (plain `.csv` or `.csv.gz`):
+**8. Tables and figures (laptop, no GPU, ~2 min, from `results/raw/`)**. This overwrites the committed files in
+`results/final_numbers/` and `results/final_figures/`, so `git diff` shows any difference (the `.csv` files may
+differ in the last float digits). To use your own runs, first copy `results/<out>_*.csv` into `results/raw/`
+(plain `.csv` or `.csv.gz`):
 ```bash
+conda create -n splatter-analysis python=3.10 -y && conda activate splatter-analysis
+pip install -r requirements-analysis.txt
 python -m src.evaluation.make_all_tables      # -> results/final_numbers/*.md, *.csv
 python -m src.evaluation.make_final_figures   # -> results/final_figures/ (Fig. 3, B1, F1)
 ```
@@ -179,13 +183,13 @@ python -m src.evaluation.make_final_figures   # -> results/final_figures/ (Fig. 
 | Report | Code | Numbers |
 |---|---|---|
 | Tab. 1 | values from the Splatter Image paper | – |
-| Tab. 2, F1, F2, F4, Fig. 3, F1 | `eval_budget.py`, `make_all_tables.py`, `make_final_figures.py` | `results/final_numbers/08_symmetry_x_budget.md`, `05_level3.md` |
-| Tab. 3, D2, F3 | `eval_budget.py` (`--sym_mode`, `--fp16`, `--criteria`) | `10_ablations.md` |
+| Tab. 2, F1, F3, F4, Fig. 3, F1 | `eval_budget.py`, `make_all_tables.py`, `make_final_figures.py` | `results/final_numbers/08_symmetry_x_budget.md`, `05_level3.md` |
+| Tab. 3, D2, F2 | `eval_budget.py` (`--sym_mode`, `--fp16`, `--criteria`) | `10_ablations.md` |
 | Tab. A1, A2, A3 | `eval.py`, `eval_budget.py` | `00_protocol.md`, `01_reproduction.md`, `02_viewpoint_full_model.md` |
 | Tab. B1–B4, Fig. B1 | `importance.py`, `eval_budget.py`, `analyze_level1.py` | `03_level1.md` |
 | Tab. C1 | `train_head.py` | `04_level2.md` |
 | Tab. D1 | `finetune_budget.py` | `05_level3.md` |
-| Tab. E1, E2, E3 | `train_network.py`, `eval.py`, `train_plane.py` | `07_symmetry.md` (written by hand, raw scores not included) |
+| Tab. E1, E2, E3, A2 (chairs) | `train_network.py`, `eval.py`, `train_plane.py` | `07_symmetry.md` (written by hand, raw scores not included) |
 | Tab. E4 | `sym_usage.py` | `10_ablations.md` |
 | Tab. G1 | `benchmark_cost.py` | `06_cost.md` |
 | Fig. 4, F2, H1, A1 | `src/evaluation/` | `results/examples/` |
