@@ -59,11 +59,11 @@ or wrapped in `# ====` blocks.
 
 ## Setup
 
-Linux with an NVIDIA GPU and the CUDA 12.1 toolkit (there is no CPU or macOS path), Python 3.10
+Linux with an NVIDIA GPU and the CUDA 12.1 toolkit (there is no CPU or macOS path), Python 3.8
 (see the header of `requirements.txt` for the exact rasterizer commit):
 
 ```bash
-conda create -n splatter-image python=3.10 -y && conda activate splatter-image
+conda create -n splatter-image python=3.8 -y && conda activate splatter-image
 pip install torch==2.1.1 torchvision==0.16.1 --index-url https://download.pytorch.org/whl/cu121
 git clone --recursive https://github.com/graphdeco-inria/gaussian-splatting.git
 (cd gaussian-splatting && git checkout 54c035f7834b564019656c3e3fcc3646292f727d \
@@ -163,7 +163,8 @@ python -m src.evaluation.eval_budget cars --experiment_path runs/sym_anybudget -
 
 **7. Cost (Tab. G1)** — on a full A100: `python -m src.evaluation.benchmark_cost --ft_path runs/ft10_hybrid --ft_ckpt model_best.pth --out results/cost`
 
-**8. Tables and figures (laptop, ~2 min, from `results/raw/`)**. To use your own runs, first copy
+**8. Tables and figures (laptop, ~2 min, from `results/raw/`)**, in a Python 3.10 environment with
+`pip install -r requirements-analysis.txt`. To use your own runs, first copy
 `results/<out>_*.csv` into `results/raw/` (plain `.csv` or `.csv.gz`):
 ```bash
 python -m src.evaluation.make_all_tables      # -> results/final_numbers/*.md, *.csv
