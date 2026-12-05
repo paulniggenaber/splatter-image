@@ -1,4 +1,4 @@
-# 3D Reconstruction From One Input Picture: 10× Less Storage, Almost the Same Quality
+# 3D Reconstruction From One Input Picture: 8.5× Less Storage, Almost the Same Quality
 
 Taisia Kameneva, Paul Niggenaber — DL4CV project (Bocconi, 20600), built on
 [Splatter Image](https://github.com/szymanowiczs/splatter-image) (Szymanowicz et al., CVPR 2024).
