@@ -96,9 +96,9 @@ Folders: `sym_ft10/`, `sym_anybudget/`, `ft10/`, `anybudget/` (`model_best.pth`)
 
 ## Reproducing the report
 
-**Without a GPU, run only step 8.** It rebuilds the report's tables and figures from the stored scores in
-`results/raw/`. All other commands run from the repository root on one GPU; run directories go to `runs/` / `experiments_out/`
-(not tracked). Every evaluation writes `results/<out>_objects.csv` and `results/<out>_views.csv`; the `--out` names
+**Without a GPU, run only step 8.** It rebuilds every result table of the report (Tabs. 2, 3 and A2–G1) and the
+plots (Fig. 3, B1, F1) from the stored scores in `results/raw/`. All other commands run from the repository root on one GPU; run directories go to `runs/` / `experiments_out/`
+(not tracked). Every `eval_budget` evaluation writes `results/<out>_objects.csv` and `results/<out>_views.csv`; the `--out` names
 below are the file names in `results/raw/`.
 
 **1. Reproduction of Splatter Image (Tab. A2, A3)** — official protocol, released model:
