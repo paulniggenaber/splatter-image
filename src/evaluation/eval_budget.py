@@ -1,4 +1,4 @@
-# entirely new code file from Taya
+# entirely new code file
 """
 Level 1 (and evaluation for Levels 2/3): quality vs Gaussian budget for many selection criteria,
 in ONE pass over the test set (one U-Net forward per object, all criteria x budgets reuse it).

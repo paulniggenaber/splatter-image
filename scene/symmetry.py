@@ -1,4 +1,4 @@
-# entirely new code file from Paul
+# entirely new code file
 # ======================================================================
 """
 Symmetry extension for Splatter Image.

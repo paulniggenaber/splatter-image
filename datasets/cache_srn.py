@@ -1,4 +1,4 @@
-# entirely new code file from Paul
+# entirely new code file
 """
 Fill the SRN disk cache: one .pt file per object (see SRNDataset.load_example_id).
 

@@ -1,4 +1,4 @@
-# entirely new code file from Taya
+# entirely new code file
 """
 Figures of the report, rebuilt from results/final_numbers (tables) and results/raw (per-view scores).
 Runs on a laptop after make_all_tables.py:

@@ -1,4 +1,4 @@
-# entirely new code file from Taya
+# entirely new code file
 """
 Gaussian importance scores, selection criteria and budget-aware masking for Splatter Image.
 

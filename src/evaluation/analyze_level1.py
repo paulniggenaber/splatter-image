@@ -1,4 +1,4 @@
-# entirely new code file from Taya
+# entirely new code file
 """
 Analyse the Level 1 CSVs written by eval_budget.py (all parts are merged automatically).
 

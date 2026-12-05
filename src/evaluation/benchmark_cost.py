@@ -1,4 +1,4 @@
-# entirely new code file from Taya
+# entirely new code file
 """
 Cost benchmark + qualitative 360-degree comparison video (paper: Sec. Cost; poster / defense: video).
 

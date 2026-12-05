@@ -1,4 +1,4 @@
-# entirely new code file from Taya
+# entirely new code file
 """
 Level 3 (budget-aware fine-tuning) and Level 3b (viewpoint-robust fine-tuning) of Splatter Image.
 

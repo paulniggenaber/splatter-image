@@ -1,4 +1,4 @@
-# entirely new code file from Paul
+# entirely new code file
 """
 Test A of the symmetry plan: the mirror maths, on a CPU.
 

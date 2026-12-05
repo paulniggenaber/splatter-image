@@ -1,4 +1,4 @@
-# entirely new code file from Taya
+# entirely new code file
 """
 Ablation F: HOW does a symmetric model use its twins under a Gaussian budget?  (no rendering, fast)
 

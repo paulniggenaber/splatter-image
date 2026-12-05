@@ -1,4 +1,4 @@
-# entirely new code file from Taya
+# entirely new code file
 """
 Recompute EVERY number of the report from the raw CSV files, in one protocol, with sources.
 

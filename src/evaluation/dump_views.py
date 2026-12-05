@@ -1,4 +1,4 @@
-# entirely new code file from Taya
+# entirely new code file
 """
 Save all ground-truth views (the real dataset images) of some test objects as PNGs, named by view index
 and angle from the input camera, e.g. for a "what the data looks like" figure.

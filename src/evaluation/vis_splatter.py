@@ -1,4 +1,4 @@
-# entirely new code file from Taya
+# entirely new code file
 """
 "Figure 7"-style analysis (Splatter Image paper, Fig. 7: Input / Opacity / Location / Novel view) for
 several models side by side, plus frames for a side-by-side 360-degree video.

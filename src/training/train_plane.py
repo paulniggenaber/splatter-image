@@ -1,4 +1,4 @@
-# entirely new code file from Paul
+# entirely new code file
 """
 Train the stand-alone mirror-plane predictor (scene/plane_predictor.py).
 

@@ -1,4 +1,4 @@
-# entirely new code file from Taya
+# entirely new code file
 """
 "In the wild": run the car models on your own images (internet photos, renders, toy cars) and render
 novel views + a 360-degree video, several models side by side.

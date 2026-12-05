@@ -41,7 +41,7 @@ results/                    raw scores, tables, figures, qualitative examples (s
 docs/                       detailed symmetry results (official protocol, chairs)
 ```
 
-Code added by us is marked: new files start with `# entirely new code file from …`; additions to the original
+Code added by us is marked: new files start with `# entirely new code file`; additions to the original
 files (`eval.py`, `train_network.py`, `scene/gaussian_predictor.py`, `datasets/`, `gaussian_renderer/`) are commented
 or wrapped in `# ====` blocks.
 
