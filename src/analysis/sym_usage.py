@@ -10,7 +10,6 @@ For each model and each stored budget (hybrid rank on the ORIGINAL Gaussians) we
 Hypothesis: under a budget the model keeps mostly near-side Gaussians and relies on their twins for the
 hidden side, i.e. each stored Gaussian "works twice".
 
-Run from a checkout with Paul's model code (e.g. ~/dl4cv-project/splatter-sym):
   python -m src.analysis.sym_usage --model "sym_long|experiments_out/sym_long|model_latest.pth" \\
                       --model "Sym+AnyBudget|runs/sym_anybudget|model_best.pth" \\
                       --model "Sym+FT10|runs/sym_ft10|model_best.pth" --max_objects 200 --out results/sym_usage

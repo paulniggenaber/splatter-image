@@ -12,13 +12,12 @@ Rows of the figure (one figure per object):
   Twin switch - symmetric models only: how strongly each pixel's mirrored twin is switched on
   Views       - renders at the requested input-target angles (closest test camera), and the ground truth
 
-Run from a checkout that contains Paul's model code (it also loads plain models), e.g.
-~/dl4cv-project/splatter-sym on Taya's account:
+Loads plain and symmetric models (run directories of finetune_budget.py / train_network.py):
 
   python -m src.visualization.vis_splatter --objects 0 57 312 --out results/vis \\
     --model "Original (all 16,384)|released|-|none|1.0" \\
     --model "Original + hybrid 10%|released|-|hybrid|0.1" \\
-    --model "Fine-tuned for 10% (ours)|$HOME/dl4cv-project/splatter-image/runs/ft10_hybrid|model_best.pth|hybrid|0.1" \\
+    --model "Fine-tuned for 10% (ours)|runs/ft10_hybrid|model_best.pth|hybrid|0.1" \\
     --model "Fine-tuned 10% + symmetry|runs/sym_ft10|model_best.pth|hybrid|0.1" \\
     --video_obj 0
 Model spec: "label|path or 'released'|checkpoint file|mask (none/hybrid/opacity)|kept fraction[|twins_off]".

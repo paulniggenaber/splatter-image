@@ -56,7 +56,7 @@ GAUSS_KEYS = ("xyz", "opacity", "scaling", "rotation", "features_dc", "features_
 
 
 def split_symmetric(recon):
-    """Symmetry model (Paul's extension): the forward pass returns N original Gaussians followed by their
+    """Symmetry model (scene/symmetry.py): the forward pass returns N original Gaussians followed by their
     N mirrored twins (twin of i at index N+i), plus non-Gaussian keys (sym_plane, sym_switch, ...).
     Returns (dict with Gaussian keys only, number of ORIGINAL Gaussians, is_symmetric).
     Works for batched (B, N, ...) dicts."""

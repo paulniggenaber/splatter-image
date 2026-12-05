@@ -216,7 +216,7 @@ def main(a):
 
     if a.decay == "cosine" and a.max_iters <= 0:
         print("WARNING: --decay cosine needs --max_iters; using a constant lr after warm-up", flush=True)
-    model, cfg = load_model("cars", a.init_path, device, a.init_ckpt)   # released model, or e.g. Paul's sym_long
+    model, cfg = load_model("cars", a.init_path, device, a.init_ckpt)   # released model, or e.g. the symmetric model runs/sym_long
     if cfg.model.get("symmetry", None) is not None and cfg.model.symmetry.get("enabled", False):
         print("starting from a SYMMETRY model: budget = fraction of ORIGINAL Gaussians, twins follow", flush=True)
     cfg.opt.imgs_per_obj = a.imgs_per_obj
@@ -373,7 +373,7 @@ if __name__ == "__main__":
     p.add_argument("--sparsity_l1", type=float, default=0.0, help="soft sparsity baseline: + lambda * mean opacity")
     p.add_argument("--val_mask", choices=["none", "hybrid"], default="none",
                    help="with --mask none: validate after post-hoc pruning with this rule at --keep")
-    p.add_argument("--init_path", default=None, help="run dir to start from (default: released model), e.g. Paul's sym_long")
+    p.add_argument("--init_path", default=None, help="run dir to start from (default: released model), e.g. runs/sym_long (Sym)")
     p.add_argument("--init_ckpt", default="model_latest.pth")
     p.add_argument("--keep", type=float, default=0.10)
     p.add_argument("--keep_choices", nargs="+", type=float, default=None,
