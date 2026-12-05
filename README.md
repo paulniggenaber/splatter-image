@@ -75,6 +75,22 @@ pip install -r requirements.txt
 `export SRN_CACHE_DIR=/path/to/cache` (one file per object, needed by `train_plane.py`; filled by
 `python -m datasets.cache_srn`). The released Splatter Image checkpoints are downloaded automatically from Hugging Face.
 
+## Pretrained models
+
+Our trained models are on Hugging Face:
+[Tkameneva/splatter-image-budget-sym](https://huggingface.co/Tkameneva/splatter-image-budget-sym)
+(Sym+FT10, Sym+AnyBudget, FT-10, AnyBudget, Sym and the plane CNN, 1.1 GB). Download them into `weights/` at the
+repository root (the symmetric models look for the plane CNN at `weights/plane2/`) and evaluate without training:
+
+```bash
+hf download Tkameneva/splatter-image-budget-sym --local-dir weights
+python -m src.evaluation.eval_budget cars --experiment_path weights/sym_ft10 --ckpt model_best.pth \
+    --criteria hybrid --budgets 0.1 --out results/test_sym_ft10
+```
+
+Folders: `sym_ft10/`, `sym_anybudget/`, `ft10/`, `anybudget/` (`model_best.pth`), `sym/` (`model_latest.pth`),
+`plane2/plane_predictor.pth`. The twins are part of the `sym*` checkpoints (twin head) together with `plane2`.
+
 ## Reproducing the report
 
 All commands run from the repository root on one GPU; run directories go to `runs/` / `experiments_out/`
