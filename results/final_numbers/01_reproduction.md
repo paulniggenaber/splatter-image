@@ -7,4 +7,4 @@
 
 Paper (Table, SRN Cars): PSNR 24.00, SSIM 0.92, LPIPS 0.078.
 
-**Sources:** `results/raw/raw_official/baseline_cars_full_scores.txt`
+**Sources:** `results/raw/baseline_cars_full_scores.txt`

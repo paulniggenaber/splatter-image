@@ -2,7 +2,7 @@
 """
 Analyse the Level 1 CSVs written by eval_budget.py (all parts are merged automatically).
 
-    python -m src.evaluation.analyze_level1 results/budget_full_part --out results/analysis
+    python -m src.evaluation.analyze_level1 results/raw/budget_full --out results/analysis
     (prefix = everything before "0_objects.csv"; also works for a single run: results/smoke)
 
 Writes to --out:
@@ -274,7 +274,7 @@ def main(a):
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
-    p.add_argument("prefix", help='e.g. results/budget_full_part (files <prefix>*_objects.csv)')
+    p.add_argument("prefix", help='e.g. results/raw/budget_full (files <prefix>*_objects.csv)')
     p.add_argument("--out", default="results/analysis")
     p.add_argument("--table_budgets", nargs="+", type=float, default=[0.25, 0.10, 0.05, 0.02, 0.01])
     p.add_argument("--angle_budgets", nargs="+", type=float, default=[0.10, 0.05])

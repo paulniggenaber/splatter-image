@@ -20,4 +20,4 @@
 | 120-150 | 7030 | 24.009 | 0.076 |
 | 150-180 | 703 | 25.200 | 0.064 |
 
-**Sources:** `results/raw/raw_official/viewpoint_gap_full704.csv.gz`, `budget_full_part0_views.csv.gz`, `budget_full_part1_views.csv.gz`, `budget_full_part2_views.csv.gz`, `budget_full_part3_views.csv.gz`, `budget_full_part_new0_views.csv.gz`, `budget_full_part_new1_views.csv.gz`, `budget_full_part_new2_views.csv.gz`, `budget_full_part_new3_views.csv.gz`
+**Sources:** `results/raw/viewpoint_gap_full704.csv.gz`, `budget_full_views.csv.gz`

@@ -102,10 +102,10 @@ def load_views(res, prefix, model):
 
 
 def fig_angles(a):
-    runs = [("Original, hybrid", "budget_full_part", "#e87ba4", "v"),
+    runs = [("Original, hybrid", "budget_full", "#e87ba4", "v"),
             ("Fine-tuned for 10 %", "test_ft10_hybrid", "#1baf7a", "D"),
             ("Fine-tuned for 10 % + symmetry", "test_sym_ft10", "#008300", "X")]
-    orig = load_views(a.results, "budget_full_part", "orig")
+    orig = load_views(a.results, "budget_full", "orig")
     full = orig[orig.criterion == "full"]
     med = full.groupby("object_idx").psnr_masked.median()
     blank = med[med > 30].index

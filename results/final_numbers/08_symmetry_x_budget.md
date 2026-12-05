@@ -60,4 +60,4 @@ Budget = fraction of STORED (original) Gaussians; in symmetric models each kept 
 | Sym+FT10 | -1.79 | -0.56 | -0.29 | -0.31 | -0.72 | -1.79 |
 | original | -5.04 | -2.27 | -1.90 | -2.83 | -3.87 | -5.04 |
 
-**Sources:** `budget_full_part0_views.csv.gz`, `budget_full_part1_views.csv.gz`, `budget_full_part2_views.csv.gz`, `budget_full_part3_views.csv.gz`, `budget_full_part_new0_views.csv.gz`, `budget_full_part_new1_views.csv.gz`, `budget_full_part_new2_views.csv.gz`, `budget_full_part_new3_views.csv.gz`, `symA_full_views.csv.gz`, `test_ft10_hybrid_views.csv.gz`, `test_sym_ft10_views.csv.gz`, `test_ft_anybudget_views.csv.gz`, `test_sym_anybudget_views.csv.gz`
+**Sources:** `budget_full_views.csv.gz`, `symA_full_views.csv.gz`, `test_ft10_hybrid_views.csv.gz`, `test_sym_ft10_views.csv.gz`, `test_ft_anybudget_views.csv.gz`, `test_sym_anybudget_views.csv.gz`

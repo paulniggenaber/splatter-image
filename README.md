@@ -79,7 +79,7 @@ python eval.py chairs
 ```bash
 python -m src.evaluation.eval_budget cars --criteria random opacity scale opacity_area hybrid edge_opacity \
     contribution contribution_bal contribution_iter contribution_iter_bal error_sens error_sens_signed merge \
-    --out results/budget_full_part0          # use --start_idx / --max_objects to split over several GPUs
+    --out results/budget_full               # --start_idx / --max_objects split it over several GPUs
 ```
 
 **3. Learned importance head (Tab. C1)**:

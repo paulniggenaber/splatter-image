@@ -97,4 +97,4 @@ Columns: mean PSNR / masked PSNR / SSIM / LPIPS over objects; dPSNR = paired dif
 | random | -11.09 | -7.20 | -5.84 | -6.21 | -6.86 | -11.09 |
 | scale | -10.75 | -7.16 | -5.68 | -6.40 | -7.35 | -10.75 |
 
-**Sources:** `budget_full_part0_views.csv.gz`, `budget_full_part1_views.csv.gz`, `budget_full_part2_views.csv.gz`, `budget_full_part3_views.csv.gz`, `budget_full_part_new0_views.csv.gz`, `budget_full_part_new1_views.csv.gz`, `budget_full_part_new2_views.csv.gz`, `budget_full_part_new3_views.csv.gz`
+**Sources:** `budget_full_views.csv.gz`

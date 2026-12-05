@@ -13,12 +13,12 @@ Protocol used everywhere (unless a table says otherwise):
 Exceptions, clearly marked: 01 (official eval.py, all 250 views) and 02a (all 250 views).
 
 Inputs expected in --results (missing ones are skipped with a note):
-  budget_full_part*_{objects,views}.csv      Level 1, original model (both runs, incl. _new*)
+  budget_full_{objects,views}.csv             Level 1, original model (all rules, all test cars)
   test_head_A_*, test_abl_*_*                 Level 2 heads
   test_ft_ctrl_*, test_ft10_learned_*, test_ft10_hybrid_*, test_ft5_hybrid_*, test_ft_anybudget_*   Level 3
   symA_full_*, test_sym_ft10_*, test_sym_anybudget_*                                               symmetry x budget
-  cost/cost_table.csv                         cost benchmark
-  raw_official/baseline_cars_full_scores.txt, raw_official/viewpoint_gap_full704.csv
+  cost_table.csv                              cost benchmark
+  baseline_cars_full_scores.txt, viewpoint_gap_full704.csv   official protocol (eval.py)
   head_logs/<run>/log.csv                     Level 2 validation overlap (optional, from the cluster)
   train_logs/<run>.out                        fine-tuning logs, for validation curves (optional)
 Every output table lists its source files.
@@ -41,7 +41,7 @@ FLOATS_PER_GAUSSIAN = {"plain": 23, "symmetric": 27}   # sym: + twin switch (1) 
 
 # model name -> (file prefix, stored-Gaussian kind)
 RUNS = {
-    "original":         ("budget_full_part",   "plain"),
+    "original":         ("budget_full",        "plain"),
     "head_A":           ("test_head_A",        "plain"),
     "control":          ("test_ft_ctrl",       "plain"),
     "FT10-learned":     ("test_ft10_learned",  "plain"),
@@ -183,7 +183,7 @@ def main(a):
     out.write("00_protocol", "Evaluation protocol", blocks, ["all files below"])
 
     # ---------- 01 reproduction (official protocol)
-    bf = os.path.join(res, "raw_official", "baseline_cars_full_scores.txt")
+    bf = os.path.join(res, "baseline_cars_full_scores.txt")
     bf = gz(bf)
     if os.path.exists(bf):
         b = pd.read_csv(bf, sep=r"\s+", header=None, names=["object_idx", "psnr", "ssim", "lpips"])
@@ -194,7 +194,7 @@ def main(a):
 
     # ---------- 02 viewpoint analysis of the full model
     blocks, srcs = [], []
-    vf = os.path.join(res, "raw_official", "viewpoint_gap_full704.csv")
+    vf = os.path.join(res, "viewpoint_gap_full704.csv")
     vf = gz(vf)
     if os.path.exists(vf):
         g = pd.read_csv(vf)
@@ -226,7 +226,7 @@ def main(a):
     L1 = pd.DataFrame(rows)
     sel = V[(V.model == "original")].groupby(["criterion", "budget"]).size()   # noqa: F841 (existence check)
     # selection time from the objects files
-    objs = pd.concat([pd.read_csv(x) for x in globgz(os.path.join(res, "budget_full_part*_objects.csv"))])
+    objs = pd.concat([pd.read_csv(x) for x in globgz(os.path.join(res, "budget_full*_objects.csv"))])
     st = objs[objs.object_idx > 0].groupby(["criterion", "budget"]).select_ms.mean().rename("select_ms").reset_index()
     L1 = L1.merge(st, on=["criterion", "budget"], how="left")
     out.csv("03_level1", L1)
@@ -297,7 +297,7 @@ def main(a):
               sum([sources.get(p[0], []) for p in plan], []))
 
     # ---------- 06 cost
-    cf = os.path.join(res, "cost", "cost_table.csv")
+    cf = os.path.join(res, "cost_table.csv")
     if os.path.exists(cf):
         c = pd.read_csv(cf)
         # computed disk per object (report Tab. G1a): stored Gaussians x floats x bytes per float

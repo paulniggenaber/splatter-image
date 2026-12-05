@@ -39,4 +39,4 @@
 
 GPU: NVIDIA A100 80GB PCIe MIG 7g.80gb
 
-**Sources:** `results/raw/cost/cost_table.csv`
+**Sources:** `results/raw/cost_table.csv`
