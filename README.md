@@ -59,7 +59,7 @@ or wrapped in `# ====` blocks.
 
 ## Setup
 
-Linux with an NVIDIA GPU and the CUDA 12.1 toolkit (there is no CPU or macOS path), Python 3.8
+Linux with an NVIDIA GPU and the CUDA 12.1 toolkit for training and evaluation (steps 1–7), Python 3.8
 (see the header of `requirements.txt` for the exact rasterizer commit):
 
 ```bash
@@ -122,7 +122,7 @@ python -m src.evaluation.eval_budget cars --criteria learned --head_ckpt runs/he
     --budgets 0.1 0.05 0.01 --out results/test_head_A                               # --loss mse, --target error_sens
 ```
 
-**4. Budget fine-tuning (Tab. D1, D2, F1)** — from the released model:
+**4. Budget fine-tuning (Tab. D1, D2)** — from the released model:
 ```bash
 python -m src.training.finetune_budget --mask none                --hours 10 --out runs/ft_ctrl       # control
 python -m src.training.finetune_budget --mask hybrid --keep 0.10  --hours 10 --out runs/ft10_hybrid   # FT-10
@@ -168,7 +168,7 @@ python -m src.evaluation.eval_budget cars --experiment_path runs/sym_anybudget -
 
 **8. Tables and figures (laptop, no GPU, ~2 min, from `results/raw/`)**. This overwrites the committed files in
 `results/final_numbers/` and `results/final_figures/`, so `git diff` shows any difference (the `.csv` files may
-differ in the last float digits). To use your own runs, first copy `results/<out>_*.csv` into `results/raw/`
+differ in the last float digits, and the figure files are rewritten, so compare them visually). To use your own runs, first copy `results/<out>_*.csv` into `results/raw/`
 (plain `.csv` or `.csv.gz`):
 ```bash
 conda create -n splatter-analysis python=3.10 -y && conda activate splatter-analysis
@@ -187,7 +187,7 @@ python -m src.evaluation.make_final_figures   # -> results/final_figures/ (Fig. 
 | Tab. 1 | values from the Splatter Image paper | – |
 | Tab. 2, F1, F3, F4, Fig. 3, F1 | `eval_budget.py`, `make_all_tables.py`, `make_final_figures.py` | `results/final_numbers/08_symmetry_x_budget.md`, `05_level3.md` |
 | Tab. 3, D2, F2 | `eval_budget.py` (`--sym_mode`, `--fp16`, `--criteria`) | `10_ablations.md` |
-| Tab. A1, A2, A3 | `eval.py`, `eval_budget.py` | `00_protocol.md`, `01_reproduction.md`, `02_viewpoint_full_model.md` |
+| Tab. A1, A2, A3 | `eval.py`, `eval_budget.py` | `00_protocol.md`, `01_reproduction.md`, `02_viewpoint_full_model.md`; the 25-view row of A2 in `03_level1.csv` (`original`, `full`); paper rows of A2 cited from the Splatter Image paper |
 | Tab. B1–B4, Fig. B1 | `importance.py`, `eval_budget.py`, `analyze_level1.py` | `03_level1.md` |
 | Tab. C1 | `train_head.py` | `04_level2.md` |
 | Tab. D1 | `finetune_budget.py` | `05_level3.md` |
