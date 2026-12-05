@@ -59,19 +59,22 @@ or wrapped in `# ====` blocks.
 
 ## Setup
 
-Python 3.10, CUDA 12.1 (see the header of `requirements.txt` for the exact rasterizer commit):
+Linux with an NVIDIA GPU and the CUDA 12.1 toolkit (there is no CPU or macOS path), Python 3.10
+(see the header of `requirements.txt` for the exact rasterizer commit):
 
 ```bash
+conda create -n splatter-image python=3.10 -y && conda activate splatter-image
 pip install torch==2.1.1 torchvision==0.16.1 --index-url https://download.pytorch.org/whl/cu121
 git clone --recursive https://github.com/graphdeco-inria/gaussian-splatting.git
 (cd gaussian-splatting && git checkout 54c035f7834b564019656c3e3fcc3646292f727d \
-   && git submodule update --init --recursive && pip install submodules/diff-gaussian-rasterization)
+   && git submodule update --init --recursive && pip install --no-build-isolation submodules/diff-gaussian-rasterization)
 pip install -r requirements.txt
 ```
 
 **Data.** Download `srn_cars.zip` (and `srn_chairs.zip`) from the
-[pixelNeRF data folder](https://drive.google.com/drive/folders/1PsT3uKwqHHD2bEEHkIXB99AlIjtmrEiR), unzip, and
-`export SHAPENET_DATASET_ROOT=/path/to/SRN` (the folder that contains `srn_cars/`). Optionally
+[pixelNeRF data folder](https://drive.google.com/drive/folders/1PsT3uKwqHHD2bEEHkIXB99AlIjtmrEiR),
+`export SHAPENET_DATASET_ROOT=/path/to/SRN` and `unzip srn_cars.zip -d $SHAPENET_DATASET_ROOT/srn_cars`
+(the zip holds `cars_train/`, `cars_val/`, `cars_test/`, which must end up in `$SHAPENET_DATASET_ROOT/srn_cars/`). Optionally
 `export SRN_CACHE_DIR=/path/to/cache` (one file per object, needed by `train_plane.py`; filled by
 `python -m datasets.cache_srn`). The released Splatter Image checkpoints are downloaded automatically from Hugging Face.
 
@@ -99,7 +102,7 @@ below are the file names in `results/raw/`.
 
 **1. Reproduction of Splatter Image (Tab. A2, A3)** — official protocol, released model:
 ```bash
-python -m src.evaluation.eval cars     # 24.00 dB on 704 cars;  add --exclude_ids <car 375> for 703 cars
+python -m src.evaluation.eval cars     # 24.00 dB on 704 cars;  add --exclude_ids 876d92ce6a0e4bf399588eee976baae (blank car 375) for 703 cars
 python -m src.evaluation.eval chairs
 ```
 
@@ -113,6 +116,7 @@ python -m src.evaluation.eval_budget cars --criteria random opacity scale opacit
 **3. Learned importance head (Tab. C1)**:
 ```bash
 python -m src.training.train_head cars --steps 20000 --out runs/head_A             # ablations: --inputs rgb|gauss,
+python -m src.training.train_head cars --out runs/abl_reference    # 8,000 steps, reference of the ablations, used in step 4
 python -m src.evaluation.eval_budget cars --criteria learned --head_ckpt runs/head_A/head.pth \
     --budgets 0.1 0.05 0.01 --out results/test_head_A                               # --loss mse, --target error_sens
 ```
@@ -134,13 +138,14 @@ python -m src.evaluation.eval_budget cars --experiment_path runs/ft10_hybrid --c
 
 **5. Symmetry (Tab. E1–E4)** — plane CNN, then Sym and its control (40,000 steps from the released model):
 ```bash
+mkdir -p runs/released_cars && cp "$(python -c "from huggingface_hub import hf_hub_download as d; print(d('szymanowiczs/splatter-image-v1', 'model_cars.pth'))")" runs/released_cars/model_latest.pth
 python -m src.training.train_plane --out experiments_out/plane2 --steps 4000                 # cars
 python -m src.training.train_plane --out experiments_out/plane_cc --categories cars chairs  # chairs
-python -m src.training.train_network +dataset=cars +experiment=lpips_100k opt.pretrained_ckpt=<released cars model dir> \
+python -m src.training.train_network +dataset=cars +experiment=lpips_100k opt.pretrained_ckpt=runs/released_cars \
     opt.base_lr=2e-5 opt.iterations=40001 model.symmetry.enabled=true model.symmetry.near_side_only=true \
     model.symmetry.gt_plane_iters=0 \
     model.symmetry.plane_predictor=experiments_out/plane2/plane_predictor.pth hydra.run.dir=runs/sym_long
-#   control: the same command with model.symmetry.enabled=false
+#   control: the same command with model.symmetry.enabled=false hydra.run.dir=runs/sym_control
 python -m src.evaluation.eval cars --experiment_path runs/sym_long --sym_mode model    # also: oracle (true plane), twins_off, colour_off
 python -m src.evaluation.sym_usage --model "Sym|runs/sym_long|model_latest.pth" --out results/sym_usage   # Tab. E4
 ```
@@ -158,7 +163,8 @@ python -m src.evaluation.eval_budget cars --experiment_path runs/sym_anybudget -
 
 **7. Cost (Tab. G1)** — on a full A100: `python -m src.evaluation.benchmark_cost --ft_path runs/ft10_hybrid --ft_ckpt model_best.pth --out results/cost`
 
-**8. Tables and figures (laptop, ~2 min, from `results/raw/`)**:
+**8. Tables and figures (laptop, ~2 min, from `results/raw/`)**. To use your own runs, first copy
+`results/<out>_*.csv` into `results/raw/` (plain `.csv` or `.csv.gz`):
 ```bash
 python -m src.evaluation.make_all_tables      # -> results/final_numbers/*.md, *.csv
 python -m src.evaluation.make_final_figures   # -> results/final_figures/ (Fig. 3, B1, F1)

@@ -7,7 +7,7 @@
 #      git clone --recursive https://github.com/graphdeco-inria/gaussian-splatting.git
 #      cd gaussian-splatting && git checkout 54c035f7834b564019656c3e3fcc3646292f727d
 #      git submodule update --init --recursive
-#      pip install submodules/diff-gaussian-rasterization
+#      pip install --no-build-isolation submodules/diff-gaussian-rasterization
 # 3) Then: pip install -r requirements.txt
 # ======================================================================
 ema-pytorch==0.8.3
