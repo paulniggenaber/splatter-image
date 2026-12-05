@@ -23,3 +23,4 @@ results/*
 !results/examples/
 logs/
 # ======================================================================
+gaussian-splatting/

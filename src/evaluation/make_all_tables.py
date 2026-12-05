@@ -19,6 +19,7 @@ Inputs expected in --results (missing ones are skipped with a note):
   symA_full_*, test_sym_ft10_*, test_sym_anybudget_*                                               symmetry x budget
   cost_table.csv                              cost benchmark
   baseline_cars_full_scores.txt, viewpoint_gap_full704.csv   official protocol (eval.py)
+  official/                                   symmetry and chairs, official protocol (eval.py JSONs), plane angles
   head_logs/<run>/log.csv                     Level 2 validation overlap (optional, from the cluster)
   train_logs/<run>.out                        fine-tuning logs, for validation curves (optional)
 Every output table lists its source files.
@@ -118,6 +119,108 @@ def pm(d):
 
 
 # ----------------------------------------------------------------------------- main
+
+def md_plain(df):
+    """Markdown table of already formatted values."""
+    cols = list(df.columns)
+    lines = ["| " + " | ".join(cols) + " |", "|" + "---|" * len(cols)]
+    lines += ["| " + " | ".join(str(v) for v in r) + " |" for r in df.itertuples(index=False)]
+    return "\n".join(lines)
+
+
+# ----------------------------------------------------------------------------- 07: symmetry, official protocol
+# Tab. E1-E3 and the chairs row of Tab. A2. Inputs in <results>/official/ are the outputs of eval.py
+# (--scores_path JSON with overall and hidden-side means, PER_OBJECT_PATH per-car scores) and of
+# train_plane.py. Car runs scored all 704 test cars; car 375 (blank) was also scored alone
+# (car375/<run>.json) and is removed as  mean_703 = (704 * mean_704 - car375) / 703.
+BLANK_CAR = "876d92ce6a0e4bf399588eee976baae"
+SYM_KEYS = ["PSNR_novel", "SSIM_novel", "LPIPS_novel", "PSNR_hidden", "LPIPS_hidden"]
+SYM_CARS = [  # label, plane, file stem in official/
+    ("Control, 10,000 steps", "-", "cars_control_10k_model"),
+    ("Control, 40,000 steps", "-", "cars_control_40k_model"),
+    ("Sym", "pred.", "cars_sym_model"),
+    ("Sym", "true", "cars_sym_oracle"),
+    ("Sym, twins switched off", "-", "cars_sym_twins_off"),
+    ("Sym, colour shift off", "true", "cars_sym_colour_off"),
+    ("Sym, all switches forced on", "true", "cars_sym_oracle_on"),
+    ("Sym, far side replaced by mirror (training-free)", "true", "cars_sym_replace_far"),
+    ("Sym, twin for every Gaussian (training-free)", "true", "cars_sym_twin_all"),
+    ("Sym + far-side keep gate", "pred.", "cars_sym_fargate_model"),
+    ("Sym + far-side keep gate", "true", "cars_sym_fargate_oracle"),
+    ("Pure mirroring", "pred.", "cars_sym_purem_model_n703"),
+    ("Pure mirroring", "true", "cars_sym_purem_oracle"),
+]
+SYM_CHAIRS = [
+    ("Released chairs model (Tab. A2)", "-", "chairs_released_model"),
+    ("Control, 10,000 steps", "-", "chairs_control_10k_model"),
+    ("Sym, 10,000 steps", "pred.", "chairs_sym_10k_model"),
+    ("Sym, 10,000 steps", "true", "chairs_sym_10k_oracle"),
+]
+
+
+def symmetry_official(res, out):
+    import json
+    d = os.path.join(res, "official")
+    if not os.path.isdir(d):
+        print("note: no official/ folder - 07_symmetry skipped")
+        return
+    load = lambda f: json.load(open(os.path.join(d, f)))
+    srcs, rows = [], []
+    for label, plane, stem in SYM_CARS:
+        objects = os.path.join(d, stem + "_objects.txt")
+        if os.path.exists(objects):   # per-car file: drop the blank car directly (overall columns only)
+            r = [l.split() for l in open(objects) if l.strip() and not l.split()[0].endswith(BLANK_CAR)]
+            vals = [float(np.mean([float(x[i]) for x in r])) for i in (1, 2, 3)] + [np.nan, np.nan]
+            n = len(r)
+            srcs.append(os.path.relpath(objects, res))
+        elif stem.endswith("_n703"):  # evaluated on the 703 cars directly (--exclude_ids)
+            s = load(stem + ".json")
+            vals, n = [s[k] for k in SYM_KEYS], 703
+            srcs.append("official/" + stem + ".json")
+        else:
+            s, c = load(stem + ".json"), load(os.path.join("car375", stem + ".json"))
+            vals, n = [(704 * s[k] - c[k]) / 703 for k in SYM_KEYS], 703
+            srcs += ["official/" + stem + ".json", "official/car375/" + stem + ".json"]
+        rows.append({"model": label, "plane": plane, "n_objects": n, **dict(zip(SYM_KEYS, vals))})
+    cars = pd.DataFrame(rows)
+    rows = []
+    for label, plane, stem in SYM_CHAIRS:
+        s = load(stem + ".json")
+        rows.append({"model": label, "plane": plane, "n_objects": 1317, **{k: s[k] for k in SYM_KEYS}})
+        srcs.append("official/" + stem + ".json")
+    chairs = pd.DataFrame(rows)
+    # plane CNN: angle between predicted and true plane normal, 100 test objects at input view 64
+    p2 = load("plane2_plane_scores.json")["test_view64"]
+    rows = [{"class": "cars", "plane CNN": "plane2 (trained on cars)", "n_objects": p2["n"],
+             "angle_mean": p2["angle_mean"], "angle_median": p2["angle_median"]}]
+    for line in open(os.path.join(d, "plane_cc_train.log")):
+        m = re.match(r"\[test chairs, input view 64, (\d+) objects\] (\{.*\})", line)
+        if m:
+            s = json.loads(m.group(2))
+            rows.append({"class": "chairs", "plane CNN": "plane_cc (trained on cars + chairs)", "n_objects": s["n"],
+                         "angle_mean": s["angle_mean"], "angle_median": s["angle_median"]})
+    planes = pd.DataFrame(rows)
+    srcs += ["official/plane2_plane_scores.json", "official/plane_cc_train.log"]
+
+    def fmt(df):
+        df = df.copy()
+        for k, f in zip(SYM_KEYS, ["{:.2f}", "{:.4f}", "{:.4f}", "{:.2f}", "{:.4f}"]):
+            df[k] = [("-" if pd.isna(v) else f.format(v)) for v in df[k]]
+        return md_plain(df)
+
+    out.csv("07_symmetry_cars", cars)
+    out.csv("07_symmetry_chairs", chairs)
+    out.csv("07_plane_angle", planes)
+    out.write("07_symmetry", "Symmetry without a budget, official protocol (Tab. E1-E3, chairs row of Tab. A2)", [
+        "Official protocol (`src/evaluation/eval.py`, input view 64, all 250 target views), one training seed per "
+        "model, means without CI. Hidden = target cameras on the other side of the true mirror plane. Cars: Sym and "
+        "control are 40,000-step fine-tunes of the released model (the 10,000-step row is the control's earlier "
+        "checkpoint). Chairs: 10,000-step fine-tunes of the released chairs model.",
+        "## Cars (703 test cars, car 375 removed)", fmt(cars),
+        "## Chairs (1,317 test chairs)", fmt(chairs),
+        "## Plane CNN: angle between predicted and true plane normal (degrees)", md_plain(planes.round(2))], srcs)
+
+
 def main(a):
     res, out = a.results, Out(a.out)
 
@@ -407,12 +510,12 @@ def main(a):
         out.write("09_validation_curves", "Fine-tuning validation curves (20 validation objects; NOT test numbers)", blocks,
                   [os.path.relpath(x, res) for x in tl])
 
+    symmetry_official(res, out)
+
     # ---------- index
     with open(os.path.join(out.folder, "README.md"), "w") as f:
         f.write("# All numbers of the report\n\nGenerated by `python -m src.evaluation.make_all_tables` from `results/raw/`. Protocol: see `00_protocol.md`.\n\n")
         index = list(out.index)
-        if os.path.exists(os.path.join(out.folder, "07_symmetry.md")):   # written by hand, no raw files (see the file)
-            index.append(("07_symmetry", "Symmetry without a budget, official protocol (Tab. E1-E3, chairs)"))
         for name, title in sorted(index):
             f.write(f"- [{title}]({name}.md)\n")
     print("done:", out.folder)
