@@ -3,7 +3,9 @@
 Taisia Kameneva, Paul Niggenaber — DL4CV project (Bocconi, 20600), built on
 [Splatter Image](https://github.com/szymanowiczs/splatter-image) (Szymanowicz et al., CVPR 2024).
 
-<img src="results/examples/teaser.png" alt="One photo in, novel views from 10 % of the Gaussians plus symmetry (0.18 MB)."/>
+<img src="results/final_figures/fig_overview.png" alt="Overview of our model at test time: U-Net, budget mask, plane CNN, twin head, mirror step, rasterizer."/>
+
+*Our model at test time (report Fig. 1). Dotted boxes mark our extensions; on the right a real Sym+FT10 output, 129° from the photo, with 10 % of the Gaussians kept.*
 
 Splatter Image turns one 128×128 photo into 16,384 3D Gaussians (1.51 MB per object) in a single
 U-Net pass. We add two levers to its quality-vs-storage trade-off:
@@ -13,8 +15,6 @@ U-Net pass. We add two levers to its quality-vs-storage trade-off:
 2. **Mirror-symmetry twins** — a frozen ResNet-18 predicts the object's mirror plane; every kept Gaussian on the
    camera's side gets a mirrored twin, whose visibility (switch) and colour shift come from a 1×1-conv head.
    Twins are rebuilt from the stored Gaussians (+4 numbers each, +17 % disk).
-
-<img src="results/final_figures/fig_overview.png" alt="Model at test time: U-Net, budget mask, plane CNN, twin head, mirror step, rasterizer."/>
 
 ## Results
 
