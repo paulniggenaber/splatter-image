@@ -24,7 +24,7 @@ Both models start from the released cars model and get the same fine-tuning: 40,
 
 ## 2. What was built (short)
 
-1. **Plane predictor** (`scene/plane_predictor.py`, `src/symmetry/train_plane.py`): ResNet-18 on the photo, outputs the mirror plane. Trained alone (so it cannot disturb the reconstruction). Test error: 1.5 to 1.7 degrees on cars (mean), median about 1 degree.
+1. **Plane predictor** (`scene/plane_predictor.py`, `src/training/train_plane.py`): ResNet-18 on the photo, outputs the mirror plane. Trained alone (so it cannot disturb the reconstruction). Test error: 1.5 to 1.7 degrees on cars (mean), median about 1 degree.
 2. **Twins**: every Gaussian on the camera's side gets a mirrored copy across the plane, with a per-Gaussian on/off switch and a small colour correction (`scene/symmetry.py`, `sym_head` in `scene/gaussian_predictor.py`).
 3. **Training**: the released model is fine-tuned with the frozen plane predictor in the loop, so the network learns to live with its small plane errors.
 
@@ -105,5 +105,5 @@ Idea: remove the network's own Gaussians on the hidden side, so that side is bui
 
 ## 6. Where things are
 
-- Code: plane predictor `scene/plane_predictor.py` + `src/symmetry/train_plane.py`, mirroring `scene/symmetry.py`, model changes in `scene/gaussian_predictor.py`, evaluation `eval.py` (`--sym_mode`), tests `tests/`. Training commands in the main `README.md`.
+- Code: plane predictor `scene/plane_predictor.py` + `src/training/train_plane.py`, mirroring `scene/symmetry.py`, model changes in `scene/gaussian_predictor.py`, evaluation `eval.py` (`--sym_mode`), tests `tests/`. Training commands in the main `README.md`.
 - Run names used above: `sym_long_40k` (Sym), `control_long_40k` / `control_long_10k` (control), `sym_fargate_40k` (keep gate), `sym_purem_40k` (pure mirroring), `chairs_*_10k_n1317` (chairs); plane CNNs `plane2` (cars) and `plane_cc` (cars + chairs). Raw scores and checkpoints of these runs are not in the repository.

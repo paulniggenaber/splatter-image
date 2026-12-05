@@ -10,9 +10,9 @@
 Rebuild every table and figure from `raw/` (a laptop is enough, about two minutes):
 
 ```bash
-python -m src.analysis.make_all_tables
-python -m src.analysis.make_final_figures
+python -m src.evaluation.make_all_tables
+python -m src.evaluation.make_final_figures
 ```
 
-`raw/` is produced on a GPU by `python -m src.reduction.eval_budget` (and `src.analysis.sym_usage`);
+`raw/` is produced on a GPU by `python -m src.evaluation.eval_budget` (and `src.evaluation.sym_usage`);
 the `--out` name of each run is the file prefix, e.g. `test_sym_anybudget`.

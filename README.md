@@ -25,20 +25,20 @@ Main result (703 ShapeNet-SRN test cars, report Tab. 2):
 ## Repository structure
 
 ```
-scene/                 model: gaussian_predictor.py (U-Net + twin head), symmetry.py (twins), plane_predictor.py (plane CNN)
-datasets/              data loading (srn.py), SRN disk cache (cache_srn.py), zip extraction (extract_srn_zip.py)
-train_network.py       training of Splatter Image and of the symmetric model (Hydra configs in configs/)
-eval.py                official evaluation protocol (250 views), with hidden-side scores for the symmetric model
-src/reduction/         budget part: ranking rules + importance head (importance.py), evaluation of rules x budgets
-                       (eval_budget.py), importance-head training (train_head.py), budget fine-tuning
-                       (finetune_budget.py), render-time / memory benchmark (benchmark_cost.py)
-src/symmetry/          plane-CNN training (train_plane.py)
-src/analysis/          tables and figures of the report from results/raw (make_all_tables.py, make_final_figures.py,
-                       analyze_level1.py, sym_usage.py)
-src/visualization/     qualitative figures and videos (vis_splatter.py, wild_splatter.py, dump_views.py, wild_objaverse.py)
-tests/                 unit tests of the symmetry code (pytest)
-results/               raw per-view scores, all tables, figures and qualitative examples (see results/README.md)
-docs/                  detailed symmetry results (official protocol, chairs)
+datasets/          DATA     ShapeNet-SRN loader (srn.py), disk cache (cache_srn.py), zip extraction
+scene/             MODEL    U-Net + twin head (gaussian_predictor.py), twins (symmetry.py), plane CNN
+                            (plane_predictor.py), ranking rules + importance head + budget mask (importance.py)
+train_network.py   TRAIN    Splatter Image / symmetric model (Hydra configs in configs/)
+src/training/      TRAIN    budget fine-tuning (finetune_budget.py), importance head (train_head.py),
+                            plane CNN (train_plane.py)
+eval.py            EVAL     official protocol (250 views), hidden-side scores for the symmetric model
+src/evaluation/    EVAL     our protocol for rules x budgets (eval_budget.py), cost benchmark (benchmark_cost.py),
+                            twin usage (sym_usage.py), tables and figures (make_all_tables.py, make_final_figures.py,
+                            analyze_level1.py), qualitative figures and videos (vis_splatter.py, wild_splatter.py,
+                            dump_views.py)
+tests/                      unit tests of the symmetry code
+results/                    raw scores, tables, figures, qualitative examples (see results/README.md)
+docs/                       detailed symmetry results (official protocol, chairs)
 ```
 
 Code added by us is marked: new files start with `# entirely new code file from …`; additions to the original
@@ -77,65 +77,65 @@ python eval.py chairs
 
 **2. Training-free ranking rules (Tab. B1–B4, Fig. B1)** — released model, our 25-view protocol:
 ```bash
-python -m src.reduction.eval_budget cars --criteria random opacity scale opacity_area hybrid edge_opacity \
+python -m src.evaluation.eval_budget cars --criteria random opacity scale opacity_area hybrid edge_opacity \
     contribution contribution_bal contribution_iter contribution_iter_bal error_sens error_sens_signed merge \
     --out results/budget_full_part0          # use --start_idx / --max_objects to split over several GPUs
 ```
 
 **3. Learned importance head (Tab. C1)**:
 ```bash
-python -m src.reduction.train_head cars --steps 20000 --out runs/head_A             # ablations: --inputs rgb|gauss,
-python -m src.reduction.eval_budget cars --criteria learned --head_ckpt runs/head_A/head.pth \
+python -m src.training.train_head cars --steps 20000 --out runs/head_A             # ablations: --inputs rgb|gauss,
+python -m src.evaluation.eval_budget cars --criteria learned --head_ckpt runs/head_A/head.pth \
     --budgets 0.1 0.05 0.01 --out results/test_head_A                               # --loss mse, --target error_sens
 ```
 
 **4. Budget fine-tuning (Tab. D1, D2, F1)** — from the released model:
 ```bash
-python -m src.reduction.finetune_budget --mask none                --hours 10 --out runs/ft_ctrl       # control
-python -m src.reduction.finetune_budget --mask hybrid --keep 0.10  --hours 10 --out runs/ft10_hybrid   # FT-10
-python -m src.reduction.finetune_budget --mask hybrid --keep 0.05  --max_iters 6000  --out runs/ft5_hybrid
-python -m src.reduction.finetune_budget --mask hybrid --keep_choices 0.05 0.1 0.2 1.0 --max_iters 12000 \
+python -m src.training.finetune_budget --mask none                --hours 10 --out runs/ft_ctrl       # control
+python -m src.training.finetune_budget --mask hybrid --keep 0.10  --hours 10 --out runs/ft10_hybrid   # FT-10
+python -m src.training.finetune_budget --mask hybrid --keep 0.05  --max_iters 6000  --out runs/ft5_hybrid
+python -m src.training.finetune_budget --mask hybrid --keep_choices 0.05 0.1 0.2 1.0 --max_iters 12000 \
     --out runs/ft_anybudget                                                                           # AnyBudget
-python -m src.reduction.finetune_budget --mask random --keep 0.10  --hours 10 --out runs/ft10_random   # Tab. D2
-python -m src.reduction.finetune_budget --mask learned --keep 0.10 --head_ckpt runs/abl_reference/head.pth \
+python -m src.training.finetune_budget --mask random --keep 0.10  --hours 10 --out runs/ft10_random   # Tab. D2
+python -m src.training.finetune_budget --mask learned --keep 0.10 --head_ckpt runs/abl_reference/head.pth \
     --hours 10 --out runs/ft10_learned
 # evaluation, e.g.
-python -m src.reduction.eval_budget cars --experiment_path runs/ft10_hybrid --ckpt model_best.pth \
+python -m src.evaluation.eval_budget cars --experiment_path runs/ft10_hybrid --ckpt model_best.pth \
     --criteria hybrid --budgets 1.0 0.2 0.1 0.05 --out results/test_ft10_hybrid
 ```
 
 **5. Symmetry (Tab. E1–E4)** — plane CNN, then Sym and its control (40,000 steps from the released model):
 ```bash
-python -m src.symmetry.train_plane --out experiments_out/plane2 --steps 4000                 # cars
-python -m src.symmetry.train_plane --out experiments_out/plane_cc --categories cars chairs  # chairs
+python -m src.training.train_plane --out experiments_out/plane2 --steps 4000                 # cars
+python -m src.training.train_plane --out experiments_out/plane_cc --categories cars chairs  # chairs
 python train_network.py +dataset=cars +experiment=lpips_100k opt.pretrained_ckpt=<released cars model dir> \
     opt.base_lr=2e-5 opt.iterations=40001 model.symmetry.enabled=true model.symmetry.near_side_only=true \
     model.symmetry.plane_predictor=experiments_out/plane2/plane_predictor.pth hydra.run.dir=runs/sym_long
 #   control: the same command with model.symmetry.enabled=false
 python eval.py cars --experiment_path runs/sym_long --sym_mode model    # also: oracle (true plane), twins_off, colour_off
-python -m src.analysis.sym_usage --model "Sym|runs/sym_long|model_latest.pth" --out results/sym_usage   # Tab. E4
+python -m src.evaluation.sym_usage --model "Sym|runs/sym_long|model_latest.pth" --out results/sym_usage   # Tab. E4
 ```
 
 **6. Symmetry + budget (Tab. 2, 3, F1–F4, Fig. 3, F1)** — budget fine-tuning that starts from Sym:
 ```bash
-python -m src.reduction.finetune_budget --init_path runs/sym_long --mask hybrid --keep 0.10 --hours 10 --out runs/sym_ft10
-python -m src.reduction.finetune_budget --init_path runs/sym_long --mask hybrid --keep_choices 0.05 0.1 0.2 1.0 \
+python -m src.training.finetune_budget --init_path runs/sym_long --mask hybrid --keep 0.10 --hours 10 --out runs/sym_ft10
+python -m src.training.finetune_budget --init_path runs/sym_long --mask hybrid --keep_choices 0.05 0.1 0.2 1.0 \
     --max_iters 12000 --out runs/sym_anybudget
-python -m src.reduction.eval_budget cars --experiment_path runs/sym_anybudget --ckpt model_best.pth \
+python -m src.evaluation.eval_budget cars --experiment_path runs/sym_anybudget --ckpt model_best.pth \
     --criteria hybrid --budgets 1.0 0.25 0.2 0.1 0.05 0.02 --out results/test_sym_anybudget
 #   Tab. 3 / F3 test-time ablations of the same model: --sym_mode twins_off | oracle, --fp16,
 #   --criteria opacity opacity_area random hybrid --budgets ... 0.5
 ```
 
-**7. Cost (Tab. G1)** — on a full A100: `python -m src.reduction.benchmark_cost --ft_path runs/ft10_hybrid --ft_ckpt model_best.pth --out results/cost`
+**7. Cost (Tab. G1)** — on a full A100: `python -m src.evaluation.benchmark_cost --ft_path runs/ft10_hybrid --ft_ckpt model_best.pth --out results/cost`
 
 **8. Tables and figures (laptop, ~2 min, from `results/raw/`)**:
 ```bash
-python -m src.analysis.make_all_tables      # -> results/final_numbers/*.md, *.csv
-python -m src.analysis.make_final_figures   # -> results/final_figures/ (Fig. 3, B1, F1)
+python -m src.evaluation.make_all_tables      # -> results/final_numbers/*.md, *.csv
+python -m src.evaluation.make_final_figures   # -> results/final_figures/ (Fig. 3, B1, F1)
 ```
 
-**9. Qualitative figures** (Fig. 4, F2, H1, A1, videos): `src/visualization/vis_splatter.py`,
+**9. Qualitative figures** (Fig. 4, F2, H1, A1, videos): `src/evaluation/vis_splatter.py`,
 `wild_splatter.py` (internet photos) and `dump_views.py`; usage at the top of each file.
 
 ### Where each result of the report comes from
@@ -152,7 +152,7 @@ python -m src.analysis.make_final_figures   # -> results/final_figures/ (Fig. 3,
 | Tab. E1, E2, E3 | `train_network.py`, `eval.py`, `train_plane.py` | `docs/symmetry-results.md` |
 | Tab. E4 | `sym_usage.py` | `10_ablations.md` |
 | Tab. G1 | `benchmark_cost.py` | `06_cost.md` |
-| Fig. 4, F2, H1, A1 | `src/visualization/` | `results/examples/` |
+| Fig. 4, F2, H1, A1 | `src/evaluation/` | `results/examples/` |
 
 ## Credits
 

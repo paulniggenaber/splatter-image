@@ -18,6 +18,7 @@ from gaussian_renderer import render_predicted
 from scene.gaussian_predictor import GaussianSplatPredictor
 from datasets.dataset_factory import get_dataset
 from utils.loss_utils import ssim as ssim_fn
+# project (symmetry): mirroring helpers; _mean is a NaN-safe mean for the side scores
 from scene.symmetry import symmetrize_posthoc, is_hidden_side_camera
 
 def _mean(values):
@@ -33,6 +34,7 @@ class Metricator():
         return psnr, ssim, lpips
 
 @torch.no_grad()
+# project: new arguments sym_mode and per_view_path (see the docstring)
 def evaluate_dataset(model, dataloader, device, model_cfg, save_vis=0, out_folder=None,
                      sym_mode="model", per_view_path=None):
     """
@@ -180,6 +182,7 @@ def evaluate_dataset(model, dataloader, device, model_cfg, save_vis=0, out_folde
                     psnr_all_renders_novel.append(psnr)
                     ssim_all_renders_novel.append(ssim)
                     lpips_all_renders_novel.append(lpips)
+                    # project (symmetry): near-/hidden-side scores and per-view PSNR
                     if sym_plane_gt is not None:
                         hidden = is_hidden_side_camera(data["camera_centers"][0, r_idx], sym_plane_gt[0])
                         side = "hidden" if hidden else "near"
@@ -203,6 +206,7 @@ def evaluate_dataset(model, dataloader, device, model_cfg, save_vis=0, out_folde
         ssim_all_examples_novel.append(sum(ssim_all_renders_novel) / len(ssim_all_renders_novel))
         lpips_all_examples_novel.append(sum(lpips_all_renders_novel) / len(lpips_all_renders_novel))
 
+        # project: per-object scores go to the job-specific file (see per_object_file above)
         with open(per_object_file, "a+") as f:
             f.write("{}_".format(d_idx) + example_id + \
                     " " + str(psnr_all_examples_novel[-1]) + \
@@ -401,6 +405,7 @@ def parse_arguments():
                         You can also use this to evaluate on the training or validation splits.')
     parser.add_argument('--out_folder', type=str, default='out', help='Output folder to save renders (default: out)')
     parser.add_argument('--save_vis', type=int, default=0, help='Number of examples for which to save renders (default: 0)')
+    # project: new options (symmetry modes, object subsets, extra output files)
     parser.add_argument('--sym_mode', type=str, default='model',
                         choices=['model', 'oracle', 'oracle_on', 'twins_off', 'colour_off', 'twin_all', 'replace_far'],
                         help='How symmetry is used, see evaluate_dataset (default: model = the model as it is)')

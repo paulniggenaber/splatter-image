@@ -7,7 +7,7 @@ Runs on a laptop after make_all_tables.py:
   fig_budget    Fig. B1  PSNR vs % kept Gaussians on the released model, training-free rules + learned head
   fig_angles    Fig. F1  ΔPSNR vs the released full model per input-target angle bin, 10 % kept
 
-    python -m src.analysis.make_final_figures
+    python -m src.evaluation.make_final_figures
 """
 import argparse
 import glob
@@ -20,7 +20,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-from src.analysis import analyze_level1 as A  # noqa: E402
+from src.evaluation import analyze_level1 as A  # noqa: E402
 
 N = 16384
 FLOATS = {"plain": 23, "symmetric": 27}
