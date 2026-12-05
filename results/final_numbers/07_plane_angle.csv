@@ -1,0 +1,3 @@
+class,plane CNN,n_objects,angle_mean,angle_median
+cars,plane2 (trained on cars),100,1.7415803670883179,0.9189842343330383
+chairs,plane_cc (trained on cars + chairs),100,4.3502607345581055,1.5059720277786255

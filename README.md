@@ -97,7 +97,7 @@ Folders: `sym_ft10/`, `sym_anybudget/`, `ft10/`, `anybudget/` (`model_best.pth`)
 ## Reproducing the report
 
 **Without a GPU, run only step 8.** It rebuilds the report's tables and figures from the stored scores in
-`results/raw/` (except Tabs. E1–E3 and the chairs row of A2, see the table at the end). All other commands run from the repository root on one GPU; run directories go to `runs/` / `experiments_out/`
+`results/raw/`. All other commands run from the repository root on one GPU; run directories go to `runs/` / `experiments_out/`
 (not tracked). Every evaluation writes `results/<out>_objects.csv` and `results/<out>_views.csv`; the `--out` names
 below are the file names in `results/raw/`.
 
@@ -148,6 +148,8 @@ python -m src.training.train_network +dataset=cars +experiment=lpips_100k opt.pr
     model.symmetry.plane_predictor=experiments_out/plane2/plane_predictor.pth hydra.run.dir=runs/sym_long
 #   control: the same command with model.symmetry.enabled=false hydra.run.dir=runs/sym_control
 python -m src.evaluation.eval cars --experiment_path runs/sym_long --sym_mode model    # also: oracle (true plane), twins_off, colour_off
+#   step 8 reads these scores from results/raw/official/<run>_<mode>.json (eval.py --scores_path); the 704-car
+#   runs also score car 375 alone (--only_ids, official/car375/), which step 8 removes for the 703-car means
 python -m src.evaluation.sym_usage --model "Sym|runs/sym_long|model_latest.pth" --out results/sym_usage   # Tab. E4
 ```
 
@@ -189,7 +191,7 @@ python -m src.evaluation.make_final_figures   # -> results/final_figures/ (Fig. 
 | Tab. B1–B4, Fig. B1 | `importance.py`, `eval_budget.py`, `analyze_level1.py` | `03_level1.md` |
 | Tab. C1 | `train_head.py` | `04_level2.md` |
 | Tab. D1 | `finetune_budget.py` | `05_level3.md` |
-| Tab. E1, E2, E3, A2 (chairs) | `train_network.py`, `eval.py`, `train_plane.py` | `07_symmetry.md` (written by hand, raw scores not included) |
+| Tab. E1, E2, E3, A2 (chairs) | `train_network.py`, `eval.py`, `train_plane.py` | `07_symmetry.md` (from the `eval.py` and `train_plane.py` outputs in `results/raw/official/`) |
 | Tab. E4 | `sym_usage.py` | `10_ablations.md` |
 | Tab. G1 | `benchmark_cost.py` | `06_cost.md` |
 | Fig. 4, F2, H1, A1 | `src/evaluation/` | `results/examples/` |
