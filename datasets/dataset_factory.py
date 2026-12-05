@@ -1,17 +1,11 @@
-from .srn import SRNDataset
-from .co3d import CO3DDataset
-from .nmr import NMRDataset
-from .objaverse import ObjaverseDataset
-from .gso import GSODataset
+# Only ShapeNet-SRN (cars, chairs) is used in this project; the loaders of the original repository
+# for CO3D, NMR, Objaverse and GSO were removed (see the upstream Splatter Image repository).
+# ======================================================================
 
 def get_dataset(cfg, name):
-    if cfg.data.category == "cars" or cfg.data.category == "chairs":
+    category = cfg.data.category
+    if category in ("cars", "chairs"):
+        from .srn import SRNDataset   # imported here: srn.py checks its data path at import time
         return SRNDataset(cfg, name)
-    elif cfg.data.category == "hydrants" or cfg.data.category == "teddybears":
-        return CO3DDataset(cfg, name)
-    elif cfg.data.category == "nmr":
-        return NMRDataset(cfg, name)
-    elif cfg.data.category == "objaverse":
-        return ObjaverseDataset(cfg, name)
-    elif cfg.data.category == "gso":
-        return GSODataset(cfg, name)
+    raise ValueError(f"Unknown dataset category: {category} (this project supports cars and chairs)")
+# ======================================================================

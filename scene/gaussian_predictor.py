@@ -10,6 +10,10 @@ from einops import rearrange, repeat
 
 from utils.general_utils import matrix_to_quaternion, quaternion_raw_multiply
 from utils.graphics_utils import fov2focal
+# Import symmetry helpers: mirror the Gaussians, mask the near-side cameras.
+# ======================================================================
+from scene.symmetry import mirror_gaussians, near_side_mask
+# ======================================================================
 
 # U-Net implementation from EDM
 # Copyright (c) 2022, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
@@ -378,7 +382,12 @@ class SongUNet(nn.Module):
                 self.dec[f'{res}x{res}_aux_norm'] = GroupNorm(num_channels=cout, eps=1e-6)
                 self.dec[f'{res}x{res}_aux_conv'] = Conv2d(in_channels=cout, out_channels=out_channels, kernel=3, init_weight=0.2, **init)# init_zero)
 
-    def forward(self, x, film_camera_emb=None, N_views_xa=1):
+    # New return_features flag: also return the last decoder feature map.
+    # ======================================================================
+    def forward(self, x, film_camera_emb=None, N_views_xa=1, return_features=False):
+        # return_features=True also returns the last decoder feature map
+        # (B, model_channels, H, W). Used by the symmetry heads.
+        # ======================================================================
 
         emb = None
 
@@ -423,6 +432,11 @@ class SongUNet(nn.Module):
                     # but it's not good for gradient flow and background features
                     x = torch.cat([x, skips.pop()], dim=1)
                 x = block(x, emb=emb, N_views_xa=N_views_xa)
+        # Return the 128-channel feature map next to the output if requested.
+        # ======================================================================
+        if return_features:
+            return aux, x
+            # ======================================================================
         return aux
 
 # ================== End of implementation taken from EDM ===============
@@ -461,12 +475,98 @@ class SingleImageSongUNetPredictor(nn.Module):
                 self.out.bias[start_channels:start_channels+out_channel], b)
             start_channels += out_channel
 
-    def forward(self, x, film_camera_emb=None, N_views_xa=1):
-        x = self.encoder(x, 
-                         film_camera_emb=film_camera_emb,
-                         N_views_xa=N_views_xa)
+        # Twin head and plane head: predict switch, colour fix, mirror plane.
+        # ======================================================================
+        # ---- Symmetry extension: two small extra heads -------------------
+        # They read the last decoder feature map (base_dim channels), not the
+        # 24 output channels, so the pretrained layers keep their shapes and
+        # the released weights still load (the heads are simply "missing keys").
+        self.symmetry = symmetry_enabled(cfg)
+        self.plane_detach = self.symmetry and bool(cfg.model.symmetry.get("plane_detach", False))
+        if self.symmetry:
+            # per pixel, 4 numbers for the twin of this pixel's Gaussian:
+            #   channel 0   : switch = "does the twin exist?" (sigmoid later)
+            #   channels 1-3: colour correction added to the twin's base colour
+            #                 (shape is symmetric, lighting is not)
+            # Starts as: twins mostly off, colour copied unchanged.
+            #   channel 4   : (only with far_gate) "keep" gate for the ORIGINAL Gaussians
+            #                 on the far side of the plane: lets the model delete them
+            #                 where the mirrored twin is better. Starts as keep = 0.98.
+            self.far_gate = bool(cfg.model.symmetry.get("far_gate", False))
+            self.sym_head = nn.Conv2d(cfg.model.base_dim, 5 if self.far_gate else 4, kernel_size=1)
+            nn.init.zeros_(self.sym_head.weight)
+            nn.init.zeros_(self.sym_head.bias)
+            nn.init.constant_(self.sym_head.bias[:1], cfg.model.symmetry.switch_bias)
+            if self.far_gate:
+                nn.init.constant_(self.sym_head.bias[4:5], float(cfg.model.symmetry.get("far_gate_bias", 4.0)))
+            # plane: 4 numbers per image (normal, offset), from averaged features
+            self.use_plane_net = bool(cfg.model.symmetry.get("plane_net", False))
+            plane_ckpt = cfg.model.symmetry.get("plane_predictor", None)
+            self._ext_plane = None
+            if plane_ckpt:
+                # stand-alone plane predictor (train_plane.py), frozen, outside the state dict
+                self.attach_plane_predictor(plane_ckpt, cfg.model.symmetry.get("plane_radius", None))
+                self.use_plane_net = False
+            if not self.use_plane_net and self._ext_plane is None:
+                self.plane_head = nn.Sequential(nn.Linear(cfg.model.base_dim, 64),
+                                                nn.SiLU(),
+                                                nn.Linear(64, 4))
+            # Optional: a separate small CNN that looks at the input photo only and
+            # predicts the plane (keeps spatial layout, so it can tell the car's
+            # orientation). Used instead of plane_head; not connected to the U-Net.
+            if self.use_plane_net:
+                self.plane_net = nn.Sequential(
+                    nn.Conv2d(3, 32, 5, stride=2, padding=2), nn.SiLU(),
+                    nn.Conv2d(32, 64, 3, stride=2, padding=1), nn.SiLU(),
+                    nn.Conv2d(64, 128, 3, stride=2, padding=1), nn.SiLU(),
+                    nn.Conv2d(128, 128, 3, stride=2, padding=1), nn.SiLU(),
+                    nn.AdaptiveAvgPool2d(4), nn.Flatten(),
+                    nn.Linear(128 * 16, 256), nn.SiLU(), nn.Linear(256, 4))
 
-        return self.out(x)
+    use_plane_net = False
+    _ext_plane = None
+
+    def attach_plane_predictor(self, path_or_model, radius=None):
+        """Use a frozen stand-alone plane predictor (scene/plane_predictor.py) for the
+        mirror plane. Kept in a list so it is not part of this module's state dict."""
+        from scene.plane_predictor import load_predictor
+        p = load_predictor(path_or_model) if isinstance(path_or_model, str) else path_or_model
+        if radius is not None:
+            p.radius = float(radius)        # distance camera-object centre (cars 1.3, chairs 2.0)
+        for q in p.parameters():
+            q.requires_grad_(False)
+        self._ext_plane = [p.eval()]
+
+    def forward(self, x, film_camera_emb=None, N_views_xa=1):
+        if not self.symmetry:
+            x = self.encoder(x,
+                             film_camera_emb=film_camera_emb,
+                             N_views_xa=N_views_xa)
+            return self.out(x)
+
+        x_in = x
+        x, feat = self.encoder(x,
+                               film_camera_emb=film_camera_emb,
+                               N_views_xa=N_views_xa,
+                               return_features=True)
+        sym_out = self.sym_head(feat)                      # (B, 4, H, W): switch logit + colour correction
+        if self._ext_plane is not None:
+            ext = self._ext_plane[0]
+            if next(ext.parameters()).device != x_in.device:
+                ext.to(x_in.device)
+            plane = ext(x_in[:, :3].float())                 # frozen stand-alone predictor, (B, 4)
+        elif self.use_plane_net:
+            plane = self.plane_net(x_in[:, :3])             # separate CNN on the photo, (B, 4)
+        else:
+            plane_in = feat.detach() if self.plane_detach else feat   # detach: plane loss stays out of the trunk
+            plane = self.plane_head(plane_in.mean(dim=(2, 3)))  # (B, 4)
+        return self.out(x), sym_out, plane
+
+def symmetry_enabled(cfg):
+    # Configs of the released models have no model.symmetry entry -> off.
+    sym_cfg = cfg.model.get("symmetry", None)
+    return sym_cfg is not None and bool(sym_cfg.enabled)
+    # ======================================================================
 
 def networkCallBack(cfg, name, out_channels, **kwargs):
     if name == "SingleUNet":
@@ -478,6 +578,10 @@ class GaussianSplatPredictor(nn.Module):
     def __init__(self, cfg):
         super(GaussianSplatPredictor, self).__init__()
         self.cfg = cfg
+        # Remember whether the symmetry extension is switched on in the config.
+        # ======================================================================
+        self.symmetry = symmetry_enabled(cfg)
+        # ======================================================================
         assert cfg.model.network_with_offset or cfg.model.network_without_offset, \
             "Need at least one network"
 
@@ -686,7 +790,17 @@ class GaussianSplatPredictor(nn.Module):
                 source_cameras_view_to_world, 
                 source_cv2wT_quat=None,
                 focals_pixels=None,
-                activate_output=True):
+                # New forward arguments: override plane or switch, turn colour fix off.
+                # ======================================================================
+                activate_output=True,
+                sym_plane_override=None,
+                sym_switch_override=None,
+                sym_colour_off=False):
+        # sym_colour_off (bool): ignore the twins' colour correction (ablation).
+        # sym_plane_override (B, 4): mirror with this plane instead of the predicted
+        #   one (true plane during warm-up, or "oracle plane" evaluation).
+        # sym_switch_override (float): force the switch to this value (tests).
+        # ======================================================================
 
         B = x.shape[0]
         N_views = x.shape[1]
@@ -725,6 +839,11 @@ class GaussianSplatPredictor(nn.Module):
                                                              film_camera_emb=film_camera_emb,
                                                              N_views_xa=N_views_xa
                                                              )
+            # Unpack the twin-head output and the predicted plane from the network.
+            # ======================================================================
+            if self.symmetry:
+                split_network_outputs, sym_out, sym_plane_pred = split_network_outputs
+                # ======================================================================
 
             split_network_outputs = split_network_outputs.split(self.split_dimensions_with_offset, dim=1)
             depth, offset, opacity, scaling, rotation, features_dc = split_network_outputs[:6]
@@ -791,6 +910,46 @@ class GaussianSplatPredictor(nn.Module):
                                                      3), dtype=out_dict["features_dc"].dtype, device="cuda")
 
         out_dict = self.multi_view_union(out_dict, B, N_views)
+
+        # Mirror step: add one mirrored twin for every Gaussian (N -> 2N).
+        # ======================================================================
+        if self.symmetry:
+            # Symmetry extension: add a mirrored twin for every Gaussian (N -> 2N).
+            # With one input view the Gaussians are in the frame of the input
+            # camera, and so is the mirror plane.
+            assert N_views == 1, "Symmetry is implemented for one input view"
+            assert activate_output, "Symmetry needs activated opacities"
+            sym_out = self.flatten_vector(sym_out)                        # (B, N, 4)
+            switch = torch.sigmoid(sym_out[:, :, :1])                     # (B, N, 1)
+            twin_dc_delta = sym_out[:, :, 1:4].unsqueeze(2)               # (B, N, 1, 3)
+            if sym_colour_off:
+                twin_dc_delta = torch.zeros_like(twin_dc_delta)
+            if sym_switch_override is not None:
+                switch = torch.full_like(switch, float(sym_switch_override))
+            plane_used = sym_plane_pred if sym_plane_override is None else sym_plane_override
+            if self.cfg.model.symmetry.get("near_side_only", False):
+                # twins only for Gaussians on the camera's side: they land on the hidden side
+                switch = switch * near_side_mask(out_dict["xyz"], plane_used)
+            if self.cfg.model.symmetry.get("replace_far", False):
+                # pure mirroring: the original Gaussians on the far side are removed,
+                # the hidden side is built only from twins of camera-side Gaussians
+                out_dict["opacity"] = out_dict["opacity"] * near_side_mask(out_dict["xyz"], plane_used)
+            if sym_out.shape[-1] > 4:
+                # far_gate: the original Gaussians on the far side of the plane are kept
+                # with probability "keep"; camera-side Gaussians are always kept
+                keep = torch.sigmoid(sym_out[:, :, 4:5])                  # (B, N, 1)
+                near = near_side_mask(out_dict["xyz"], plane_used)
+                out_dict["opacity"] = out_dict["opacity"] * (near + (1.0 - near) * keep)
+                keep_far = (((1.0 - near) * keep).sum(dim=(1, 2)) /
+                            (1.0 - near).sum(dim=(1, 2)).clamp(min=1.0))    # (B,), for logging
+            out_dict = mirror_gaussians(out_dict, plane_used, switch, self.transform_SHs,
+                                        twin_dc_delta=twin_dc_delta)
+            if sym_out.shape[-1] > 4:
+                out_dict["sym_keep_far"] = keep_far      # added after mirroring (mirror_gaussians keeps only Gaussian keys)
+            out_dict["sym_plane"] = sym_plane_pred       # (B, 4), for the plane loss
+            out_dict["sym_switch"] = switch              # (B, N, 1), for logging / pictures
+            # ======================================================================
+
         out_dict = self.make_contiguous(out_dict)
 
         return out_dict

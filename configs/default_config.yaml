@@ -30,6 +30,12 @@ opt:
     beta: 0.9999
   lambda_lpips: 0.0
   pretrained_ckpt: null
+  # when fine-tuning from pretrained_ckpt: start the "best validation PSNR" at 0,
+  # so that the fine-tuned run saves its own model_best.pth
+  reset_best_psnr: true
+  # symmetry extension (only used if model.symmetry.enabled)
+  lambda_plane: 0.1      # weight of the mirror-plane loss
+  sym_lr: 0.0001         # learning rate of the two new heads (they start from scratch)
 
 model:
   max_sh_degree: 1
@@ -52,6 +58,21 @@ model:
   cross_view_attention: true
   base_dim: 128
   isotropic: false
+  # symmetry extension: predicted mirror plane + mirrored twin Gaussians
+  symmetry:
+    enabled: false
+    switch_bias: -2.0      # twins start mostly off: sigmoid(-2) = 0.12
+    gt_plane_iters: 5000   # mirror with the TRUE plane for the first N training steps
+    plane_detach: false    # plane head reads feat.detach(): plane loss cannot reach the U-Net trunk
+    plane_net: false       # separate small CNN on the input photo predicts the plane
+    plane_radius: null      # camera distance to the object centre (cars 1.3, chairs 2.0); null = value stored in the predictor
+    plane_predictor: null  # path to a plane_predictor.pth (train_plane.py): frozen, replaces the plane head
+    near_side_only: false  # twins only for Gaussians on the camera's side of the plane
+    far_gate: false        # learned keep-gate for the original Gaussians on the far side (pure mirroring where it helps)
+    far_gate_bias: 4.0     # starts as keep = sigmoid(4) = 0.98
+    replace_far: false     # pure mirroring: drop far-side originals, hidden side only from twins
+    plane_gate_deg: 0.0    # >0: keep training with the TRUE plane until the predicted plane's
+                           # running angle error is below this many degrees (0 = off)
 
 logging:
   ckpt_iterations: 1000
