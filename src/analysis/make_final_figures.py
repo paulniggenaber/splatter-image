@@ -1,15 +1,13 @@
 # entirely new code file from Taya
 """
-Final figures of the report (run on a laptop after make_all_tables.py):
+Figures of the report, rebuilt from results/final_numbers (tables) and results/raw (per-view scores).
+Runs on a laptop after make_all_tables.py:
 
-  fig_storage   PSNR and LPIPS vs STORAGE PER OBJECT (MB, log axis) for post-hoc pruning, budget-aware
-                fine-tuning, and fine-tuning + symmetry. Storage: 23 floats/Gaussian (plain),
-                27 (symmetric: + twin switch + colour correction). This is the fair x-axis for the
-                symmetric models, which store fewer bytes than they render.
-  fig_budget    Level 1: PSNR vs % kept Gaussians, training-free rules + learned head (no plain contribution)
-  fig_angles    ΔPSNR vs the original full model per input-target angle bin at 10 % stored Gaussians.
+  fig_tradeoff  Fig. 3   PSNR vs computed disk per object: pruning only, AnyBudget, Sym+AnyBudget, twins off
+  fig_budget    Fig. B1  PSNR vs % kept Gaussians on the released model, training-free rules + learned head
+  fig_angles    Fig. F1  ΔPSNR vs the released full model per input-target angle bin, 10 % kept
 
-    python -m src.analysis.make_final_figures --tables results/final_numbers --results results --out results/final_figures
+    python -m src.analysis.make_final_figures
 """
 import argparse
 import glob
@@ -30,13 +28,6 @@ FULL_MB = N * FLOATS["plain"] * 4 / 1e6
 BINS = list(range(0, 181, 30))
 BIN_LABELS = ["30-60", "60-90", "90-120", "120-150", "150-180"]
 
-# label, table csv, model name in the table, criterion, kind, colour, marker, linewidth
-SERIES = [
-    ("Original, hybrid",         "03_level1",            "original",      "hybrid",  "plain",     "#e87ba4", "v", 1.4),
-    ("Fine-tuned for 10 %",                  "05_level3",            "FT10-hybrid",   "hybrid",  "plain",     "#1baf7a", "D", 1.6),
-    ("Fine-tuned for 5 %",                   "05_level3",            "FT5-hybrid",    "hybrid",  "plain",     "#eda100", "^", 1.6),
-    ("Fine-tuned for 10 % + symmetry",       "08_symmetry_x_budget", "Sym+FT10",      "hybrid",  "symmetric", "#008300", "X", 1.8),
-]
 TEXT, MUTED, GRID = "#0b0b0b", "#52514e", "#e4e3df"
 
 
@@ -60,49 +51,45 @@ def style(ax):
     ax.set_axisbelow(True)
 
 
-def series_points(tables, tab, model, crit, kind):
-    f = os.path.join(tables, tab + ".csv")
-    if not os.path.exists(f):
-        return None
-    t = pd.read_csv(f)
-    t = t[(t.model == model) & ((t.criterion == crit) | (t.criterion == "full"))].copy()
-    if t.empty:
-        return None
-    if model == "original":
-        t = t[(t.budget <= 0.25) | (t.criterion == "full")]
-    t["MB"] = (t.budget * N).round() * FLOATS[kind] * 4 / 1e6
-    return t.sort_values("MB")
-
-
-def fig_storage(a):
-    """PSNR vs storage per object (MB, log x): post-hoc pruning vs budget fine-tuning vs + symmetry."""
-    full = pd.read_csv(os.path.join(a.tables, "03_level1.csv"))
-    full = full[full.criterion == "full"].iloc[0]
+def fig_tradeoff(a):
+    """Report Fig. 3: PSNR vs computed disk per object (MB, log x), markers at 5/10/20/25/100 % kept.
+    Grey: released model pruned with hybrid (no training); purple: AnyBudget; red: Sym+AnyBudget
+    (27 floats per stored Gaussian); dashed: the same Sym+AnyBudget model with its twins switched off (23 floats)."""
+    t3 = pd.read_csv(os.path.join(a.tables, "03_level1.csv"))
+    t8 = pd.read_csv(os.path.join(a.tables, "08_symmetry_x_budget.csv"))
+    t10 = pd.read_csv(os.path.join(a.tables, "10_ablations.csv"))
+    pick = lambda t: t[(t.criterion.isin(["hybrid", "full"])) & (t.budget >= 0.05)]
+    series = [  # label, rows, floats per Gaussian, colour, line style, marker
+        ("pruning only", pick(t3[t3.model == "original"]), FLOATS["plain"], "#8a8984", "-", "o"),
+        ("+ budget fine-tune", pick(t8[t8.model == "AnyBudget"]), FLOATS["plain"], "#6250d6", "-", "s"),
+        ("+ budget fine-tune + twins", pick(t8[t8.model == "Sym+AnyBudget"]), FLOATS["symmetric"], "#d62a2a", "-", "D"),
+        ("same model, twins switched off", pick(t10[t10.ablation == "twins switched off"]), FLOATS["plain"], "#d62a2a", "--", "D"),
+    ]
+    full_psnr = t3[(t3.model == "original") & (t3.criterion == "full")].psnr.iloc[0]
     fig, ax = plt.subplots(figsize=(4.8, 3.4))
-    ax.axhline(full["psnr"], color=MUTED, lw=1, ls="--", zorder=1)
-    ax.text(0.024, full["psnr"], " original model, all Gaussians (1.51 MB)", color=MUTED, fontsize=7, va="bottom", ha="left")
-    for lab, tab, model, crit, kind, col, mk, lw in SERIES:
-        t = series_points(a.tables, tab, model, crit, kind)
-        if t is None:
-            print("missing series:", lab)
-            continue
-        t = t[t.budget >= 0.02]
-        ax.plot(t.MB, t["psnr"], color=col, marker=mk, ms=6, mec="white", mew=0.8, lw=lw, label=lab,
-                zorder=3 if "symmetry" in lab else 2)
+    ax.axhline(full_psnr, color=MUTED, lw=1, ls=":", zorder=1, label="released model (100 % kept)")
+    for lab, t, floats, col, ls, mk in series:
+        t = t.sort_values("budget")
+        mb = (t.budget * N).round() * floats * 4 / 1e6
+        dashed = ls == "--"
+        ax.plot(mb, t.psnr, color=col, ls=ls, marker=mk, ms=5, lw=1.8, label=lab,
+                mfc="white" if dashed else col, mec=col if dashed else "white", mew=1.0 if dashed else 0.8)
     ax.set_xscale("log")
-    ticks = [0.03, 0.075, 0.15, 0.3, 0.75, 1.5]
-    ax.set_xticks(ticks)
-    ax.set_xticklabels([f"{x:g}" for x in ticks])
+    xt = [0.1, 0.2, 0.5, 1, 1.5]
+    ax.set_xticks(xt)
+    ax.set_xticklabels([f"{x:g}" for x in xt])
     ax.minorticks_off()
-    ax.set_xlim(0.022, 2.1)
-    ax.set_ylim(15.5, 24.6)
-    ax.set_xlabel("Storage per object (MB)", fontsize=8, color=TEXT)
+    top = ax.secondary_xaxis("top")   # "x less disk" relative to the full 32-bit model
+    top.set_xticks([FULL_MB / 17, FULL_MB / 8.5, FULL_MB / 4.3])
+    top.set_xticklabels(["17×", "8.5×", "4.3× less disk"], fontsize=7, color=MUTED)
+    top.minorticks_off()
+    ax.set_xlabel("Disk per object (MB, computed, log scale)", fontsize=8, color=TEXT)
     ax.set_ylabel("PSNR (dB) ↑", fontsize=8, color=TEXT)
     style(ax)
-    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.2), ncol=2, fontsize=7, frameon=False)
+    ax.legend(fontsize=7, frameon=False, loc="lower right")
     fig.tight_layout()
     for ext in ("pdf", "png"):
-        fig.savefig(os.path.join(a.out, f"fig_storage.{ext}"), dpi=200, bbox_inches="tight")
+        fig.savefig(os.path.join(a.out, f"fig_tradeoff.{ext}"), dpi=200, bbox_inches="tight")
     plt.close(fig)
 
 
@@ -150,35 +137,6 @@ def fig_angles(a):
     plt.close(fig)
 
 
-def fig_twins(a):
-    """Final model (any budget + symmetry): PSNR with the twins on vs switched off at test time."""
-    f8, f10 = os.path.join(a.tables, "08_symmetry_x_budget.csv"), os.path.join(a.tables, "10_ablations.csv")
-    if not (os.path.exists(f8) and os.path.exists(f10)):
-        print("fig_twins: tables missing"); return
-    on = pd.read_csv(f8); on = on[on.model == "Sym+AnyBudget"]
-    off = pd.read_csv(f10); off = off[off.ablation == "twins switched off"]
-    bud = [0.05, 0.10, 0.20, 1.0]
-    get = lambda t, b: t[np.isclose(t.budget, b)].psnr.iloc[0]
-    y_on, y_off = [get(on, b) for b in bud], [get(off, b) for b in bud]
-    x = np.arange(len(bud))
-    fig, ax = plt.subplots(figsize=(4.4, 3.0))
-    ax.plot(x, y_off, color="#a3a19b", marker="o", ms=6, mec="white", mew=0.8, lw=1.8, label="twins switched off")
-    ax.plot(x, y_on, color="#6250d6", marker="P", ms=7, mec="white", mew=0.8, lw=2.2, label="twins on (mirror symmetry)")
-    for i in range(len(bud)):
-        ax.vlines(x[i], y_off[i], y_on[i], color="#6250d6", lw=0.8, ls=":", zorder=1)
-        ax.text(x[i] + 0.08, (y_on[i] + y_off[i]) / 2, f"+{y_on[i] - y_off[i]:.2f} dB", ha="left", va="center", fontsize=7.5, color=TEXT)
-    ax.set_xticks(x); ax.set_xticklabels([f"{int(b * 100)} %" for b in bud])
-    ax.set_xlabel("Stored Gaussians", fontsize=8, color=TEXT)
-    ax.set_ylabel("PSNR (dB) ↑", fontsize=8, color=TEXT)
-    ax.set_xlim(-0.3, len(bud) - 0.4)
-    style(ax)
-    ax.legend(fontsize=7, frameon=False, loc="lower right")
-    fig.tight_layout()
-    for ext in ("pdf", "png"):
-        fig.savefig(os.path.join(a.out, f"fig_twins.{ext}"), dpi=200, bbox_inches="tight")
-    plt.close(fig)
-
-
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("--tables", default="results/final_numbers")
@@ -186,9 +144,8 @@ if __name__ == "__main__":
     p.add_argument("--out", default="results/final_figures")
     a = p.parse_args()
     os.makedirs(a.out, exist_ok=True)
-    fig_storage(a)
+    fig_tradeoff(a)
     fig_angles(a)
-    fig_twins(a)
     lv1 = pd.read_csv(os.path.join(a.tables, "03_level1.csv"))
     lv1 = lv1[lv1.model == "original"] if "model" in lv1 else lv1
     f2 = os.path.join(a.tables, "04_level2.csv")
