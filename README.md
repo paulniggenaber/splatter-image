@@ -110,6 +110,7 @@ python -m src.training.train_plane --out experiments_out/plane2 --steps 4000    
 python -m src.training.train_plane --out experiments_out/plane_cc --categories cars chairs  # chairs
 python -m src.training.train_network +dataset=cars +experiment=lpips_100k opt.pretrained_ckpt=<released cars model dir> \
     opt.base_lr=2e-5 opt.iterations=40001 model.symmetry.enabled=true model.symmetry.near_side_only=true \
+    model.symmetry.gt_plane_iters=0 \
     model.symmetry.plane_predictor=experiments_out/plane2/plane_predictor.pth hydra.run.dir=runs/sym_long
 #   control: the same command with model.symmetry.enabled=false
 python -m src.evaluation.eval cars --experiment_path runs/sym_long --sym_mode model    # also: oracle (true plane), twins_off, colour_off
