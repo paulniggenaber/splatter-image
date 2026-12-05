@@ -1,4 +1,4 @@
-# Combination: symmetry (Paul) x budget (Taya)
+# Combination: symmetry x budget
 
 Budget = fraction of STORED (original) Gaussians; in symmetric models each kept original also renders its mirrored twin. Storage: 23 floats per Gaussian (plain), 27 (symmetric: + twin switch + colour correction); the 4 plane numbers per object are negligible.
 

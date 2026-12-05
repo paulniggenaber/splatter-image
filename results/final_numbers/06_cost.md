@@ -1,5 +1,18 @@
 # Cost (storage, render time, render memory)
 
+## Disk per object (computed, not measured on files)
+
+| kept_% | stored | plain_32bit_MB | plain_x_less | twins_32bit_MB | twins_32bit_x_less | twins_16bit_MB | twins_16bit_x_less | rendered_with_twins |
+|---|---|---|---|---|---|---|---|---|
+| 100.000 | 16384.000 | 1.507 | 1.000 | 1.769 | 0.852 | 0.885 | 1.704 | 32768.000 |
+| 25.000 | 4096.000 | 0.377 | 4.000 | 0.442 | 3.407 | 0.221 | 6.815 | 8192.000 |
+| 20.000 | 3277.000 | 0.301 | 5.000 | 0.354 | 4.259 | 0.177 | 8.518 | 6554.000 |
+| 10.000 | 1638.000 | 0.151 | 10.002 | 0.177 | 8.521 | 0.088 | 17.041 | 3276.000 |
+| 5.000 | 819.000 | 0.075 | 20.005 | 0.088 | 17.041 | 0.044 | 34.082 | 1638.000 |
+| 2.000 | 328.000 | 0.030 | 49.951 | 0.035 | 42.551 | 0.018 | 85.102 | 656.000 |
+
+## Rendering (models without twins)
+
 | variant | resolution | gaussians | storage_MB | frame_ms | frame_ms_std | fps | peak_render_MB | seq_ms | speedup_vs_full |
 |---|---|---|---|---|---|---|---|---|---|
 | Full model | 128 | 16384 | 1.507 | 2.094 | 0.104 | 477.500 | 5.500 | 153.300 | 1.000 |
